@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2027年 共通テスト「情報Ⅰ」第3回 予想模試（長編DNCL強化・60分・全46設問・100点満点）</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./lego-base.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="brand">
+            <span class="brand-badge">2027 予想模試 VOL.3 FINAL ｜ 合計76行 長編DNCL強化スペシャル</span>
+            <h1>情報Ⅰ 第3回 実戦総合予想模試（60分・全46設問・100点満点）</h1>
+        </div>
+        <div class="header-actions">
+            <button type="button" id="btn-scratch" class="btn-tool">✏️ 計算メモ</button>
+            <button type="button" id="btn-tora" class="btn-tool">📘 直前公式</button>
+            <button type="button" id="btn-trace-top" class="btn-tool accent">🔎 第3問トレース表</button>
+            <button type="button" id="btn-audio" class="btn-tool">🔇 消音中</button>
+        </div>
+    </header>
+
+    <main class="app-main">
+        <!-- ================= タイトル画面 ================= -->
+        <section id="screen-title" class="screen active">
+            <div class="hero-card">
+                <div class="hero-media-wrap">
+                    <img src="./exam3_hero.jpg" alt="脱力虚無オールスターズの第3回長編DNCL実戦ファイナル模試会場" class="hero-img">
+                    <div class="hero-ribbon">全46設問・100点満点｜第3問は本番超えの合計76行 長編DNCL（関数3本・複合ソート・台数最適化）</div>
+                </div>
+
+                <div class="mutter-strip">
+                    <span class="mutter-tag">🍆 試験委員ナス＆柴犬のぼやき</span>
+                    <p class="mutter-text">「第3回の目玉はプログラム1(35行)＋プログラム2(41行)＝合計76行のガチ長編DNCLだナス…！SQL実践・デジタル署名・2窓口待ち行列・統計的仮説検定・外れ値相関トラップまで第1回・第2回とかぶりゼロの完全ファイナル仕様で60分勝負だワン！」</p>
+                </div>
+
+                <div class="topic-chip-bar" aria-label="第3回収録の実戦ファイナル重要テーマ">
+                    <span class="topic-chip">⚖️ 産業財産権/個人情報</span>
+                    <span class="topic-chip">🎬 動画計算/ラスタ・ベクタ</span>
+                    <span class="topic-chip">💻 CPU/ド・モルガン/DNS</span>
+                    <span class="topic-chip">🔐 二要素/FRR・FAR</span>
+                    <span class="topic-chip">🗄️ SQL実践/デジタル署名</span>
+                    <span class="topic-chip">🧾 2窓口待ち行列モデル</span>
+                    <span class="topic-chip hot">📜 長編DNCL 76行（関数3本）</span>
+                    <span class="topic-chip">🎲 統計的仮説検定（p値）</span>
+                    <span class="topic-chip">📉 二峰性/外れ値相関罠</span>
+                </div>
+
+                <div class="start-primary-area">
+                    <button type="button" id="btn-start-full" class="btn-start-hero pulse-amber">
+                        ⏱️ 60分 第3回ファイナル模試を開始する（全4大問・46設問・100点満点）
+                    </button>
+                    <p class="start-sub-note">※ 各大問ごとのインライン採点・タイマー一時停止・見直しフラグ・76行DNCLトレース表・復習アプリ直行リンク完備</p>
+                </div>
+
+                <div class="section-mode-header">
+                    <span>🎯 大問別 集中トレーニングモード（授業1コマ・スキマ復習向け）</span>
+                </div>
+                <div class="section-mode-grid" id="section-mode-grid">
+                    <!-- JSで第1問〜第4問カードを自動描画 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 試験画面（見開き2カラム） ================= -->
+        <section id="screen-exam" class="screen">
+            <div class="exam-topbar">
+                <div class="exam-top-left">
+                    <span id="exam-mode-badge" class="mode-pill">第3回 本番60分フル模試</span>
+                    <div class="timer-box" id="timer-box">
+                        <span class="timer-icon">⏱️</span>
+                        <span id="timer-display" class="timer-val">60:00</span>
+                        <button type="button" id="btn-timer-pause" class="mini-ctrl-btn" title="タイマー一時停止/再開">⏸</button>
+                    </div>
+                    <div class="progress-pill">
+                        解答済 <strong id="answered-count">0</strong> / <span id="total-q-count">46</span> 問
+                    </div>
+                </div>
+                <div class="exam-top-right">
+                    <button type="button" id="btn-filter-flag" class="mini-ctrl-btn">🚩 見直しのみ</button>
+                    <button type="button" id="btn-submit-exam" class="btn-submit-exam">✅ 採点して診断する</button>
+                    <button type="button" id="btn-back-title" class="mini-ctrl-btn ghost">🏠 タイトル</button>
+                </div>
+            </div>
+
+            <nav class="sec-tabs-bar" id="sec-tabs-bar" aria-label="大問切替タブ">
+                <!-- JSで大問タブを生成 -->
+            </nav>
+
+            <div class="exam-split-grid">
+                <!-- 左カラム：問題冊子（長文・図表・SVG・76行長編DNCL） -->
+                <article class="exam-pane pane-passage" id="pane-passage">
+                    <div class="pane-inner" id="passage-content"></div>
+                </article>
+
+                <!-- 右カラム：マークシート解答欄 -->
+                <aside class="exam-pane pane-questions" id="pane-questions">
+                    <div class="pane-head-row">
+                        <h3 id="questions-pane-title">📝 マークシート解答欄</h3>
+                        <span id="questions-pane-sub" class="pane-sub-chip">クリックで即マーク</span>
+                    </div>
+                    <div id="questions-list" class="questions-list"></div>
+                    <div class="pane-bottom-nav" id="pane-bottom-nav"></div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ================= リザルト＆弱点診断カルテ画面 ================= -->
+        <section id="screen-result" class="screen">
+            <div class="result-card">
+                <div class="result-hero-row">
+                    <img src="./exam3_clear.jpg" alt="脱力虚無オールスターズの第3回ファイナル模試制覇祝賀バナー" class="result-clear-img">
+                    <div class="score-summary-box">
+                        <div class="rank-badge-row">
+                            <span id="res-rank-badge" class="rank-badge">RANK S</span>
+                            <span id="res-mode-label" class="res-mode-label">第3回 ファイナル模試</span>
+                        </div>
+                        <div class="score-big">
+                            <span id="res-score-num">0</span>
+                            <span class="score-denom">/ <span id="res-score-max">100</span> 点</span>
+                        </div>
+                        <p id="res-compare-msg" class="res-compare-msg"></p>
+                        <p id="res-time-msg" class="res-time-msg"></p>
+                    </div>
+                </div>
+
+                <div class="mutter-strip result-mutter">
+                    <span class="mutter-tag">🏆 第3回 ファイナル総評</span>
+                    <p id="res-mutter-text" class="mutter-text"></p>
+                </div>
+
+                <!-- 大問別スコアバー -->
+                <div class="res-block">
+                    <h3>📊 大問別 得点バランス</h3>
+                    <div id="res-section-bars" class="section-bars-grid"></div>
+                </div>
+
+                <!-- アクションボタン群 -->
+                <div class="res-action-bar">
+                    <button type="button" id="btn-retry-wrong" class="btn-act hot">🔥 間違えた問題だけ再特訓</button>
+                    <button type="button" id="btn-open-trace-res" class="btn-act cyan">🔎 第3問 76行DNCLステップトレース表</button>
+                    <button type="button" id="btn-open-cram" class="btn-act gold">📱 9:16 スマホ直前カンペPNG</button>
+                    <button type="button" id="btn-retry-all" class="btn-act ghost">🔁 もう一度挑戦する</button>
+                </div>
+
+                <!-- 弱点単元 → 公開済み35本アプリ直行リンク -->
+                <div class="res-block">
+                    <h3>🩺 弱点診断カルテ ＆ 公開済み教材アプリ直行復習リンク</h3>
+                    <p class="res-block-desc">間違えた設問から、今すぐ復習すべき単元アプリを自動ピックアップしました。クリックで各体験アプリが開きます。</p>
+                    <div id="res-review-links" class="review-links-grid"></div>
+                </div>
+
+                <!-- Google Classroom あいことばBOX -->
+                <div class="res-block">
+                    <div id="passcode-slot"></div>
+                </div>
+
+                <!-- 全問 赤ペン添削・詳細解説 -->
+                <div class="res-block">
+                    <div class="review-filter-head">
+                        <h3>🖊️ 全問 赤ペン添削 ＆ 詳細解説</h3>
+                        <div class="review-filter-btns" id="review-filter-btns">
+                            <button type="button" class="rf-btn active" data-rf="all">すべて表示</button>
+                            <button type="button" class="rf-btn" data-rf="wrong">不正解のみ</button>
+                        </div>
+                    </div>
+                    <div id="res-detail-list" class="detail-review-list"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ================= 第3問 DNCL動的ステップトレースモーダル ================= -->
+    <div id="modal-trace" class="lego-modal-backdrop" role="dialog" aria-modal="true" aria-label="第3問 長編DNCLステップトレース表">
+        <div class="lego-modal-window trace-window">
+            <div class="lego-modal-header">
+                <h3>🔎 第3問 長編DNCL 動的ステップトレース表（調理割当て・複合ソート・最小台数探索を目で追う！）</h3>
+                <button type="button" class="lego-modal-close" id="btn-trace-close">✖</button>
+            </div>
+            <div class="trace-tabs" id="trace-tabs"></div>
+            <div class="lego-modal-body trace-body">
+                <p id="trace-desc" class="trace-desc"></p>
+                <div class="trace-controls">
+                    <button type="button" id="btn-tr-first" class="mini-ctrl-btn">⏮ 最初</button>
+                    <button type="button" id="btn-tr-prev" class="mini-ctrl-btn">◀ 1歩戻す</button>
+                    <span id="trace-step-label" class="trace-step-label">Step 1 / 6</span>
+                    <button type="button" id="btn-tr-next" class="mini-ctrl-btn cyan">▶ 1歩進める</button>
+                    <button type="button" id="btn-tr-all" class="mini-ctrl-btn gold">⏭ 全ステップ表示</button>
+                </div>
+                <div class="trace-table-scroll">
+                    <table class="exam-table trace-table" id="trace-table"></table>
+                </div>
+            </div>
+            <div class="lego-modal-footer">
+                <button type="button" class="lego-tab-btn" id="btn-trace-close2">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="app-footer">
+        <span>2027年 共通テスト「情報Ⅰ」第3回 予想模試（長編DNCL強化ファイナル・完全オリジナル教材）</span>
+        <span>BGM: 魔王魂 ／ 効果音: Web Audio API</span>
+    </footer>
+
+    <script src="./lego-audio.js"></script>
+    <script src="./lego-ui.js"></script>
+    <script src="./exam_data.js"></script>
+    <script src="./main.js"></script>
+</body>
+</html>
