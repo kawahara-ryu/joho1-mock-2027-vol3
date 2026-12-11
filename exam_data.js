@@ -138,6 +138,22 @@ window.MOCK_EXAM_2027_VOL3 = {
                             <tr><td>F-02</td><td>アレルギーや病歴など本人に不当な差別や偏見が生じないよう特に慎重な配慮が必要な情報（<span class="exam-uline"><span class="uline-tag">(a)</span></span>）の取得ルールと、特定の個人を識別できず復元もできない形へ加工して分析に活用できる情報（<span class="exam-uline"><span class="uline-tag">(b)</span></span>）の名称を確認したい。</td></tr>
                         </tbody>
                     </table>
+                    <div class="fig-cap" style="margin-top:8px;">表1-0B：産業財産権4種の保護対象・出願登録・存続期間の整理（一部空欄）</div>
+                    <table class="exam-table compact">
+                        <thead>
+                            <tr><th>権利名</th><th>保護の対象</th><th>発生要件</th><th>存続期間（原則）</th><th>更新</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>特許権</strong></td><td>高度な技術的アイデア（発明）</td><td>特許庁への出願・登録</td><td><strong>[ ? (【ア】) ]</strong></td><td>不可</td></tr>
+                            <tr><td><strong>実用新案権</strong></td><td>物品の形状・構造等の考案</td><td>特許庁への出願・登録</td><td>出願から 10 年</td><td>不可</td></tr>
+                            <tr><td><strong>意匠権</strong></td><td>物品・画面等のデザイン</td><td>特許庁への出願・登録</td><td>出願から 25 年</td><td>不可</td></tr>
+                            <tr><td><strong>[ ? (【ア】) ]</strong></td><td>商品・サービスのネーミングやロゴ</td><td>特許庁への出願・登録</td><td>登録から 10 年</td><td><strong>更新で半永久</strong></td></tr>
+                        </tbody>
+                    </table>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp">柴犬さん：</span><span>表1-0と表1-0Bを見比べて整理したよ！著作権は作品を作った瞬間に自動発生する（無方式主義）けれど、産業財産権4種はすべて特許庁への出願と登録が必要なんだね。その中でブランドロゴを何十年も守り続けられる権利はどれだっけ（<strong>【ア】</strong>）？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>そう、更新制度の有無が大きな違いだよ。それからF-02の個人情報保護法では、本人のアレルギーや病歴のような極めて繊細な情報（下線部(a)）は取得時に原則として本人の事前同意が必要で、オプトアウト（本人の求めがあれば停止する方式）での第三者提供も禁じられているんだ。一方、統計分析に広く活用できる「個人識別も復元もできない加工データ」（下線部(b)）の正確な名称も区別しておこう（<strong>【イ】</strong>）。</span></div>
+                    </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【ア】（F-01）・【イ】（F-02）</strong> に解答せよ。</p>
                 </div>
 
@@ -150,6 +166,21 @@ window.MOCK_EXAM_2027_VOL3 = {
                             <li><strong>静止画（ラスタ形式）</strong>：横 <strong>800 画素</strong> × 縦 <strong>600 画素</strong>、フルカラー <strong>24 bit</strong>（1画素＝3バイト）。なお、Webサムネイル用に<strong>縦横それぞれの画素数を 1/2 に縮小</strong>（400×300画素）した版も作成する。</li>
                             <li><strong>非圧縮動画</strong>：1フレームあたり 横 <strong>640 画素</strong> × 縦 <strong>360 画素</strong>、フルカラー <strong>24 bit</strong>、フレームレート <strong>30 fps</strong>（1秒間に30コマ）、再生時間 <strong>10 秒間</strong>（音声は含めない）。</li>
                         </ul>
+                    </div>
+                    <div class="fig-cap" style="margin-top:8px;">表1-1：代表的な文字コードの比較（ASCII・Shift_JIS・UTF-8）</div>
+                    <table class="exam-table compact">
+                        <thead>
+                            <tr><th>文字コード</th><th>1文字あたりの符号長</th><th>主な特徴と対応文字</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>ASCII</code></td><td>7 bit（128種類）</td><td>半角英数字・記号・制御文字のみ（日本語は表現不可）</td></tr>
+                            <tr><td><code>Shift_JIS</code></td><td>1〜2 バイト</td><td>従来の日本語PC等で広く利用（半角1B・全角漢字等2B）</td></tr>
+                            <tr><td><code>UTF-8</code></td><td>1〜4 バイト（可変長）</td><td>Unicodeの符号化方式。ASCIIと完全互換・日本語漢字は主に3B</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp">ナスさん：</span><span>部室のWindows機で <code>Shift_JIS</code> で保存したテキストファイルを、別の端末で <code>UTF-8</code> として開いたら意味不明な記号がズラッと並んで「文字化け」しちゃったよ！これってファイル自体が壊れたの？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>いや、中のビット列自体は壊れていなくて「保存（符号化）の規則」と「読み込み（復号）の規則」が食い違っているだけなんだ（<strong>【ウ】</strong>）。続けて画像と動画の容量計算も確認しよう。ラスタ画像は縦横それぞれを <code>1/2</code> にすると面積（画素数）は <code>1/2 × 1/2 = 1/4</code> 倍になる点と、動画は「1フレーム容量 × <code>fps</code> × 秒数」で求める点に注意してね（<strong>【エ】【オ】</strong>）。</span></div>
                     </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【ウ】【エ】【オ】</strong> に解答せよ。</p>
                 </div>
@@ -189,6 +220,10 @@ window.MOCK_EXAM_2027_VOL3 = {
                             </svg>
                         </div>
                     </div>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp">ウインナーさん：</span><span>図1-1(左)のピラミッドを見ると、CPUに最も近いレジスタやキャッシュは超高速だけど容量が小さく、逆にSSDなどの補助記憶装置は大容量で電源を切っても消えない（不揮発性）んだね。CPUが主記憶から命令を順番に読み出す（フェッチする）とき、「次に読むべき命令の番地」を覚えている専用レジスタは何て名前だったかな（<strong>【カ】</strong>）？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>命令サイクルの基本だね！さらに右の図1-1(右)のベン図で警報装置の条件式 <code>NOT (A AND B)</code> を考えてみよう。ド・モルガンの法則を使うと、全体の <code>NOT</code> を分解したときに <code>AND</code> と <code>OR</code> が入れ替わる性質があるよ。4つの領域①〜④のうち、出力が <code>1</code> になる領域を塗り分けて確かめよう（<strong>【キ】</strong>）。</span></div>
+                    </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【カ】【キ】</strong> に解答せよ。</p>
                 </div>
 
@@ -218,6 +253,43 @@ window.MOCK_EXAM_2027_VOL3 = {
                             <text x="276" y="96" text-anchor="middle" fill="#FEF08A" font-size="9.5" font-weight="900">バランス点</text>
                         </svg>
                     </div>
+                    <div class="svg-frame" style="margin-bottom:10px;">
+                        <div class="fig-cap">図1-3：キャッシュDNSサーバによる階層的な名前解決（<code>www.fes.example.jp</code> 未キャッシュ時）</div>
+                        <svg viewBox="0 0 540 132" class="exam-svg" aria-label="DNS階層名前解決のシーケンス図">
+                            <rect x="2" y="2" width="536" height="128" rx="10" fill="#130820" stroke="#A3E635" stroke-opacity="0.5" stroke-width="1.5"/>
+                            <rect x="14" y="34" width="96" height="64" rx="8" fill="#23123A" stroke="#38BDF8" stroke-width="1.8"/>
+                            <text x="62" y="58" text-anchor="middle" fill="#7DD3FC" font-size="10.5" font-weight="900">端末ブラウザ</text>
+                            <text x="62" y="74" text-anchor="middle" fill="#CBD5E1" font-size="9">www.fes.</text>
+                            <text x="62" y="87" text-anchor="middle" fill="#CBD5E1" font-size="9">example.jp?</text>
+
+                            <line x1="112" y1="66" x2="146" y2="66" stroke="#38BDF8" stroke-width="2.2"/>
+                            <polygon points="146,66 138,61 138,71" fill="#38BDF8"/>
+
+                            <rect x="148" y="28" width="110" height="76" rx="8" fill="#1E1033" stroke="#FDE047" stroke-width="2"/>
+                            <text x="203" y="52" text-anchor="middle" fill="#FEF08A" font-size="10.5" font-weight="900">キャッシュDNS</text>
+                            <text x="203" y="69" text-anchor="middle" fill="#E2E8F0" font-size="9">未保存のため</text>
+                            <text x="203" y="83" text-anchor="middle" fill="#A3E635" font-size="9.5" font-weight="900">上位から順に照会</text>
+
+                            <line x1="260" y1="40" x2="316" y2="30" stroke="#FB923C" stroke-width="2"/>
+                            <polygon points="316,30 307,27 309,36" fill="#FB923C"/>
+                            <rect x="318" y="14" width="206" height="28" rx="6" fill="#2A1520" stroke="#FB923C" stroke-width="1.5"/>
+                            <text x="421" y="32" text-anchor="middle" fill="#FED7AA" font-size="10" font-weight="900">第1段階：［ 頂点「.」を管理 (【ク】) ］</text>
+
+                            <line x1="260" y1="66" x2="316" y2="66" stroke="#F472B6" stroke-width="2"/>
+                            <polygon points="316,66 308,61 308,71" fill="#F472B6"/>
+                            <rect x="318" y="52" width="206" height="28" rx="6" fill="#291234" stroke="#F472B6" stroke-width="1.5"/>
+                            <text x="421" y="70" text-anchor="middle" fill="#FBCFE8" font-size="10" font-weight="900">第2段階：［ .jp 等を管理 (【ク】) ］</text>
+
+                            <line x1="260" y1="92" x2="316" y2="104" stroke="#A3E635" stroke-width="2"/>
+                            <polygon points="316,104 309,97 307,106" fill="#A3E635"/>
+                            <rect x="318" y="90" width="206" height="28" rx="6" fill="#13291A" stroke="#A3E635" stroke-width="1.5"/>
+                            <text x="421" y="108" text-anchor="middle" fill="#D9F99D" font-size="10" font-weight="900">第3段階：［ 最終IPを応答 (【ク】) ］</text>
+                        </svg>
+                    </div>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp">たこ焼きさん：</span><span>図1-3のように、DNSはドメイン名の右側（頂点のルート）から左側へ向かって階層的にたどってIPアドレスを解決するんだね（<strong>【ク】</strong>）。次にログイン認証だけど、「パスワード＋秘密の質問」にすれば2回チェックするから二要素認証になるよね？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>そこが定番の落とし穴だよ！認証の3要素は「<strong>知識</strong>（パスワード等）」「<strong>所持</strong>（スマホ・ICカード等）」「<strong>生体</strong>（指紋・顔等）」の3種類。同じ要素を2つ重ねただけでは「二段階」ではあっても「<strong>二要素</strong>」にはならないんだ（<strong>【ケ】</strong>）。さらに図1-2の指紋認証で、判定しきい値を厳しく（右へ）動かしたときに <code>FAR</code> と <code>FRR</code> がどう相反して動くかも確認しておこう（<strong>【コ】</strong>）。</span></div>
+                    </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【ク】【ケ】【コ】</strong> に解答せよ。</p>
                 </div>
             `,
@@ -226,13 +298,16 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q1_1',
                     label: 'ア',
                     points: 2,
+                    format: 'vocab6',
                     unit: '第1章：産業財産権の保護対象と存続期間',
-                    prompt: '表1-0の F-01 について、登録から10年ごとの更新手続きによって半永久的に権利を維持できる産業財産権と、特許権の存続期間の組合せを選べ。',
+                    prompt: '表1-0の F-01 および表1-0Bについて、10年ごとの更新で半永久的に維持できる産業財産権と、特許権の存続期間の組合せを次の語群から選べ。',
                     opts: [
                         '商標権（10年ごと更新可） ／ 特許権は出願から原則 20 年',
                         '意匠権（10年ごと更新可） ／ 特許権は出願から原則 10 年',
                         '実用新案権（10年ごと更新可） ／ 特許権は創作から死後 70 年',
-                        '商標権（無方式で自動発生） ／ 特許権は出願から原則 25 年'
+                        '商標権（無方式で自動発生） ／ 特許権は出願から原則 25 年',
+                        '商標権（10年ごと更新可） ／ 特許権は出願から原則 10 年',
+                        '意匠権（10年ごと更新可） ／ 特許権は出願から原則 20 年'
                     ],
                     ans: 0,
                     explain: 'ブランド名やロゴを守る「商標権」は10年ごとの更新登録により半永久的に保護可能！特許権は出願から20年、実用新案権は10年、意匠権は25年（いずれも特許庁への出願・登録が必要）。',
@@ -258,16 +333,22 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q1_3',
                     label: 'ウ',
                     points: 2,
+                    format: 'ab',
+                    noShuffle: true,
                     unit: '第3章：文字コード（ASCII・Shift_JIS・UTF-8）と文字化け',
-                    prompt: 'テキストファイルで「文字化け」が発生する直接的な原因と、ASCIIコードおよび現在のWeb標準であるUTF-8の特徴の組合せとして正しいものを選べ。',
+                    prompt: '表1-1の文字コードおよび「文字化け」の原因に関する次の記述 a・b の正誤の組合せとして正しいものを選べ。',
+                    statements: {
+                        a: 'テキストファイルの文字化けは保存時の文字コードと読み込み時の文字コードが食い違うことで発生し、UTF-8 は ASCII と互換性を保ちつつ多言語を1〜4バイト可変長で表す。',
+                        b: 'ASCII コードは日本語の常用漢字をすべて収録した 16 ビット固定長の文字コードであり、UTF-8 は英数字を含め常に 1 バイト固定長で保存する規格である。'
+                    },
                     opts: [
-                        '保存時の文字コードと読み込み時の文字コードが不一致なため ／ ASCIIは7bit(128種)、UTF-8は1〜4バイト可変長',
-                        'ファイルのフォントサイズが大きすぎて画面幅に収まらないため ／ ASCIIは16bit固定長、UTF-8は常に1バイト固定長',
-                        'ファイルがランレングス圧縮されたまま未展開で開かれたため ／ ASCIIは日本語漢字専用、UTF-8は英数字専用',
-                        'ディスプレイのRGB設定とプリンタのCMY設定が反転しているため ／ ASCIIとUTF-8は全く異なる英数字番号を使う'
+                        'a：正 ／ b：正',
+                        'a：正 ／ b：誤',
+                        'a：誤 ／ b：正',
+                        'a：誤 ／ b：誤'
                     ],
-                    ans: 0,
-                    explain: 'Shift_JISで保存した文書をUTF-8として復号するなど、符号化（エンコード）と復号（デコード）の規則が食い違うと文字化けが起きる！ASCIIは7bit（128種）、UTF-8はASCIIと互換性を保ちつつ多言語を1〜4バイトで表す。',
+                    ans: 1,
+                    explain: 'a は正（Shift_JISで保存した文書をUTF-8で開くなどエンコードとデコードの不一致で文字化けが発生する）。b は誤（ASCIIは英数字・記号128種の7bitコードであり漢字は含まない。UTF-8も可変長1〜4バイト！）。',
                     reviewApp: { title: '文字のデジタル化と脱力文字化け探偵局', url: `${GH_BASE}/joho1-ch3-mojibake/` }
                 },
                 {
@@ -290,13 +371,16 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q1_5',
                     label: 'オ',
                     points: 2,
+                    format: 'vocab6',
                     unit: '第3章：動画データ量の計算（画素×色深度×fps×秒）',
-                    prompt: '問2の非圧縮動画（640×360画素、24bitフルカラー、30 fps、10秒間、音声なし）の総データ量（1 MB = 1,000,000 B）を選べ。',
+                    prompt: '問2の非圧縮動画（640×360画素、24bitフルカラー、30 fps、10秒間、音声なし）の総データ量（1 MB = 1,000,000 B）を次の語群から選べ。',
                     opts: [
                         '207.36 MB',
                         '6.912 MB',
                         '20.736 MB',
-                        '1,658.88 MB'
+                        '1,658.88 MB',
+                        '103.68 MB',
+                        '69.12 MB'
                     ],
                     ans: 0,
                     explain: '1フレーム = 640×360×3B = 691,200 B。30 fps × 10秒 = 300フレームなので 691,200 × 300 = 207,360,000 B = 207.36 MB！÷8忘れ（1,658.88 MB）や fps 掛け忘れ（6.912 MB）に要注意。',
@@ -354,32 +438,40 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q1_9',
                     label: 'ケ',
                     points: 2,
+                    multi: 2,
                     unit: '第1・5章：二要素認証（3要素の区別）',
-                    prompt: 'ログイン時の安全性を高める「二要素認証（知識・所持・生体のうち異なる2要素を組み合わせる認証）」に該当する組合せを選べ。',
+                    prompt: 'ログイン時の安全性を高める「二要素認証（知識・所持・生体のうち異なる2要素を組み合わせる認証）」に該当する組合せを、次の5つから 2 つ選べ（順不同・完答）。',
                     opts: [
                         'ログインパスワード（知識） ＋ スマホアプリに表示されるワンタイムパスワード（所持）',
                         'ログインパスワード（知識） ＋ 生年月日と「秘密の質問」の答え（知識）',
                         '生徒証ICカード（所持） ＋ USBセキュリティキー（所持）',
-                        '指紋認証（生体） ＋ 虹彩・顔認証（生体）'
+                        '生徒証ICカードのかざし読み取り（所持） ＋ 指紋または顔による本人確認（生体）',
+                        '指紋認証（生体） ＋ 虹彩・静脈認証（生体）'
                     ],
-                    ans: 0,
-                    explain: '二要素認証は「知識（パスワード）・所持（スマホ/ICカード）・生体（指紋/顔）」の異なる2カテゴリーを組み合わせる必要がある！パスワード＋秘密の質問は同じ「知識」要素が2つ重なっているだけなので二要素認証ではない！',
+                    ans: [0, 3],
+                    explain: '二要素認証は「知識・所持・生体」の異なる2カテゴリーの組合せが必須！「知識＋所持」および「所持＋生体」の2つが正解！同じカテゴリーを2つ重ねただけでは二要素認証にならない。',
                     reviewApp: { title: '拒否柴警備の情報社会サバイバル', url: `${GH_BASE}/joho1-ch1-security-law/` }
                 },
                 {
                     id: 'q1_10',
                     label: 'コ',
                     points: 2,
+                    format: 'ab',
+                    noShuffle: true,
                     unit: '第5章：生体認証（FRRとFARのトレードオフ）',
-                    prompt: '図1-2において、セキュリティ強度を高めるために指紋認証の一致度判定しきい値を「右側（より厳しい側）」へ動かしたときに生じる変化を選べ。',
+                    prompt: '図1-2において、指紋認証の一致度判定しきい値を「右側（より厳しい側）」へ動かしたときの変化に関する次の記述 a・b の正誤の組合せを選べ。',
+                    statements: {
+                        a: '他人が誤って認証を通過してしまう「他人受入率（FAR）」は低下し、なりすましによる不正侵入を防ぎやすくなる。',
+                        b: '本人の指の乾燥や角度ズレなどで認証が弾かれる「本人拒否率（FRR）」は上昇し、認証の利便性が低下するトレードオフが生じる。'
+                    },
                     opts: [
-                        '他人受入率（FAR）は下がり不正侵入を防ぎやすくなる一方、本人拒否率（FRR）が上がり利便性が低下する。',
-                        '本人拒否率（FRR）と他人受入率（FAR）のどちらも同時に 0% へ近づき、安全性も利便性も最大化する。',
-                        '本人拒否率（FRR）は下がって認証が通りやすくなる一方、他人受入率（FAR）が上がって危険になる。',
-                        'しきい値を厳しくしても FAR と FRR はまったく変化せず、認証にかかる計算時間だけが半分になる。'
+                        'a：正 ／ b：正',
+                        'a：正 ／ b：誤',
+                        'a：誤 ／ b：正',
+                        'a：誤 ／ b：誤'
                     ],
                     ans: 0,
-                    explain: 'しきい値を厳しく（右へ）すると、なりすましが通る「他人受入率（FAR）」は減少して安全性が上がる反面、本人の指の乾燥や角度ズレで弾かれる「本人拒否率（FRR）」が上昇するトレードオフ関係にある！',
+                    explain: 'a・b ともに正！しきい値を厳しく（右へ）すると他人受入率（FAR）が下がって安全性は高まる一方、本人拒否率（FRR）が上がるトレードオフ関係にある！',
                     reviewApp: { title: 'ねこ検疫所と要塞オフィス（情報セキュリティ）', url: `${GH_BASE}/joho1-ch5-security-office/` }
                 }
             ]
@@ -439,10 +531,19 @@ window.MOCK_EXAM_2027_VOL3 = {
                         </div>
                     </div>
 
+                    <div class="exam-cond-box" style="margin-top:8px;">
+                        <div class="exam-cond-title">🗄️ 【図書館DBで検証する3本のSQLクエリ】</div>
+                        <ul>
+                            <li><strong>クエリ Q1</strong>：<code>SELECT 書名 FROM 蔵書表 WHERE 分野 = '情報' AND 貸出日数 &gt;= 14</code></li>
+                            <li><strong>クエリ Q2</strong>：<code>SELECT 生徒ID, COUNT(*), SUM(延滞日数) AS 合計延滞 FROM 貸出表 GROUP BY 生徒ID ORDER BY 合計延滞 DESC</code></li>
+                            <li><strong>クエリ Q3</strong>：<code>SELECT 蔵書表.分野, COUNT(*) FROM 貸出表 JOIN 蔵書表 ON 貸出表.蔵書ID = 蔵書表.蔵書ID GROUP BY 蔵書表.分野</code></li>
+                        </ul>
+                    </div>
                     <div class="exam-dialog">
                         <div class="dlg-line"><span class="dlg-sp">ナスさん：</span><span>表A-1に対してSQLで問い合わせを行うとき、「条件に合う行だけを抜き出す操作（<code>WHERE</code>）」「必要な列だけを抜き出す操作（<code>SELECT</code>）」「共通の <code>蔵書ID</code> で2つの表をつなぐ操作（<code>JOIN</code>）」をそれぞれ関係演算で何と呼ぶか整理したよ（<strong>【ア】</strong>）。</span></div>
-                        <div class="dlg-line"><span class="dlg-sp alt">柴犬さん：</span><span>じゃあ具体的に試してみよう！蔵書表から <code>WHERE 分野 = '情報' AND 貸出日数 &gt;= 14</code> で抽出される本は何冊かな（<strong>【イ】</strong>）？また、貸出表を <code>GROUP BY 生徒ID</code> でまとめて生徒ごとの貸出件数と合計延滞日数を出し、延滞日数が多い順（<code>ORDER BY 合計延滞 DESC</code>）に並べると誰が1位になるだろう（<strong>【ウ】</strong>）？</span></div>
-                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>さらに「貸出表」と「蔵書表」を <code>蔵書ID</code> で結合（<code>JOIN</code>）してから分野ごとに集計すれば、各分野の延べ貸出件数も一発で求められるね（<strong>【エ】</strong>）。</span></div>
+                        <div class="dlg-line"><span class="dlg-sp alt">柴犬さん：</span><span>じゃあクエリ Q1〜Q3 を1本ずつ手で実行してみよう！まず Q1 の <code>WHERE 分野 = '情報' AND 貸出日数 &gt;= 14</code> は、両方の条件を同時に満たす行だけ残るから何冊になるかな（<strong>【イ】</strong>）？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp">ナスさん：</span><span>次の Q2 は <code>GROUP BY 生徒ID</code> で貸出表を生徒ごとにグループ化して、貸出件数と合計延滞日数を出すクエリだね。<code>S1</code>・<code>S2</code>・<code>S3</code> の3人分をそれぞれ合計して、降順（<code>DESC</code>）に並べると延滞1位は誰になるだろう（<strong>【ウ】</strong>）？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>最後の Q3 が実戦の要だよ！貸出表には「分野」の列がないから、<code>蔵書ID</code> をキーにして蔵書表と結合（<code>JOIN</code>）してから集計するんだ。このとき「蔵書表にある冊数」ではなく「貸出表の延べ貸出件数（計6件）」を分野別に振り分けて数える点に気をつけてね（<strong>【エ】</strong>）。</span></div>
                     </div>
                 </div>
 
@@ -471,6 +572,20 @@ window.MOCK_EXAM_2027_VOL3 = {
                             <rect x="274" y="92" width="250" height="32" rx="6" fill="#0F2922" stroke="#22C55E"/>
                             <text x="399" y="112" text-anchor="middle" fill="#86EFAC" font-size="10.5" font-weight="900">⑥ H == H' なら「本人発行＆改ざん無し」と確定!</text>
                         </svg>
+                    </div>
+                    <div class="fig-cap" style="margin-top:8px;">表A-2：公開鍵暗号による「暗号化通信（秘匿）」vs「デジタル署名（認証・改ざん検知）」の比較</div>
+                    <table class="exam-table compact">
+                        <thead>
+                            <tr><th>目的・方式</th><th>送信側が使う鍵</th><th>受信側が使う鍵</th><th>主に達成できるセキュリティ特性</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>暗号化通信（盗聴防止）</td><td>受信者の公開鍵</td><td>受信者の秘密鍵</td><td>機密性（第三者に中身を読まれない）</td></tr>
+                            <tr><td><strong>デジタル署名（図A-1）</strong></td><td><strong>［ 鍵 X (【オ】) ］</strong></td><td><strong>［ 鍵 Y (【オ】) ］</strong></td><td>本人証明（なりすまし防止）・完全性（改ざん検知）</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp alt">柴犬さん：</span><span>あれ、図A-1と表A-2を見比べると、デジタル署名は普通の公開鍵暗号通信とは使う鍵の向きが逆なんだね！図書館本人しか作れない署名を作って、生徒や先生なら誰でも検証できるようにするにはどの鍵を使えばいいんだっけ（<strong>【オ】</strong>）？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>「本人だけが持つ秘密鍵でハンコを押し、誰でも入手できる公開鍵でそのハンコを確認する」と覚えると一生忘れないよ！さらに、通信途中で誰かが1文字でも改ざんしたときのハッシュ値の変化（<strong>【カ】</strong>）と、「デジタル署名を付けただけの平文文書」で守れること・守れないことの違い（<strong>【キ】</strong>）もしっかり確認しておこう。</span></div>
                     </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【ア】【イ】【ウ】【エ】【オ】【カ】【キ】</strong> に解答せよ。</p>
                 </div>
@@ -538,6 +653,21 @@ window.MOCK_EXAM_2027_VOL3 = {
                             <text x="330" y="89" text-anchor="middle" fill="#FEF08A" font-size="10.5" font-weight="900">客4を追跡 (【コ】)</text>
                         </svg>
                     </div>
+                    <div class="fig-cap" style="margin-top:8px;">表B-2：レジ1台運用 vs レジ2台運用のシミュレーション評価指標まとめ（客1〜客6・単位：分）</div>
+                    <table class="exam-table compact">
+                        <thead>
+                            <tr><th>運用方式</th><th>全客の終了時刻</th><th>最大待ち時間</th><th>全6名の合計待ち / 平均待ち</th><th>レジ稼働率</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>レジ 1 台運用</td><td>21 分</td><td><strong>[ ? (【ケ】) ]</strong></td><td><strong>[ ? (【ケ】) ]</strong> / 約 5.8 分</td><td>レジ1：100.0%（21/21分）</td></tr>
+                            <tr><td>レジ 2 台運用</td><td><strong>[ ? (【サ】) ]</strong></td><td><strong>[ ? (【サ】) ]</strong></td><td>3 分 / <strong>[ ? (【サ】) ]</strong></td><td>レジ1・2：<strong>[ ? (【シ】) ]</strong></td></tr>
+                        </tbody>
+                    </table>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp">ウインナーさん：</span><span>表B-1（レジ1台運用）を見ると、最初の客1は待ち時間0分なのに、客2からどんどん行列が伸びて客5では長い待ち時間が発生してしまっているね（<strong>【ク】【ケ】</strong>）。</span></div>
+                        <div class="dlg-line"><span class="dlg-sp alt">柴犬さん：</span><span>一方、図B-1（レジ2台運用）では、客3まで処理した時点でレジ1は <code>7分</code> に空き、レジ2は <code>6分</code> に空くよ！だから5分に到着した客4はどちらのレジへ案内されるかすぐ分かるね（<strong>【コ】</strong>）。そのまま客5・客6まで追跡すると全終了時刻も待ち時間も劇的に減りそうだ（<strong>【サ】</strong>）！</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>素晴らしい！ただ、レジを増やした後は表B-2の各レジの<strong>稼働率</strong>（<strong>【シ】</strong>）やスタッフ人件費とのトレードオフ（<strong>【ス】</strong>）、さらには固定6名データから現実のランダムな来客を再現する<strong>確率的待ち行列シミュレーション</strong>へどう発展させるか（<strong>【セ】</strong>）まで見通して結論をまとめよう。</span></div>
+                    </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【ク】【ケ】【コ】【サ】【シ】【ス】【セ】</strong> に解答せよ。</p>
                 </div>
             `,
@@ -546,13 +676,16 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q2_1',
                     label: 'ア',
                     points: 2,
+                    format: 'vocab6',
                     unit: '第5章：リレーショナルDBの関係演算（選択・射影・結合）',
-                    prompt: 'リレーショナルデータベースの基本操作について、「条件に合う行（レコード）を抽出する操作」「特定の列（フィールド）だけを抽出する操作」「共通キーで2表を連結する操作」の名称の組合せを選べ。',
+                    prompt: 'リレーショナルデータベースの基本操作について、「条件に合う行を抽出」「特定の列を抽出」「共通キーで2表を連結」の名称の組合せを次の語群から選べ。',
                     opts: [
                         '選択（WHERE） ／ 射影（SELECT） ／ 結合（JOIN）',
                         '射影（SELECT） ／ 選択（WHERE） ／ 正規化（NORMALIZE）',
                         '結合（JOIN） ／ 選択（WHERE） ／ 射影（SELECT）',
-                        '選択（WHERE） ／ 集約（GROUP BY） ／ 排他制御（LOCK）'
+                        '選択（WHERE） ／ 集約（GROUP BY） ／ 排他制御（LOCK）',
+                        '射影（SELECT） ／ 結合（JOIN） ／ 選択（WHERE）',
+                        '選択（WHERE） ／ 射影（SELECT） ／ 正規化（NORMALIZE）'
                     ],
                     ans: 0,
                     explain: '行の条件絞り込み＝「選択（WHERE）」、列の取り出し＝「射影（SELECT）」、共通の主キー・外部キーによる複数表の連結＝「結合（JOIN）」！選択（行）と射影（列）の取り違えに要注意。',
@@ -562,13 +695,16 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q2_2',
                     label: 'イ',
                     points: 2,
+                    format: 'vocab6',
                     unit: '第5章：SQL WHERE句（複合AND条件抽出）',
-                    prompt: '表A-1の蔵書表に対して「SELECT 書名 FROM 蔵書表 WHERE 分野 = \'情報\' AND 貸出日数 >= 14」を実行したとき、抽出される行数と書名の組合せを選べ。',
+                    prompt: 'クエリ Q1（SELECT 書名 FROM 蔵書表 WHERE 分野 = \'情報\' AND 貸出日数 >= 14）を実行したとき、抽出される行数と書名の組合せを次の語群から選べ。',
                     opts: [
                         '2 件 ／ 「情報入門」「暗号図鑑」',
                         '3 件 ／ 「情報入門」「暗号図鑑」「ネットワーク」',
                         '3 件 ／ 「情報入門」「暗号図鑑」「歴史案内」',
-                        '1 件 ／ 「情報入門」のみ'
+                        '1 件 ／ 「情報入門」のみ',
+                        '2 件 ／ 「情報入門」「歴史案内」',
+                        '4 件 ／ 「情報入門」「統計探偵」「暗号図鑑」「歴史案内」'
                     ],
                     ans: 0,
                     explain: '分野が「情報」なのは B01(14日)・B03(14日)・B04(7日) の3冊。さらに AND 条件「貸出日数 >= 14」を満たすのは B01「情報入門」と B03「暗号図鑑」のちょうど 2件！',
@@ -626,32 +762,40 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q2_6',
                     label: 'カ',
                     points: 2,
+                    format: 'ab',
+                    noShuffle: true,
                     unit: '第5章：ハッシュ関数の特性と改ざん検知原理',
-                    prompt: '図A-1で文書そのものではなく「ハッシュ値」を用いてデジタル署名検証を行う仕組みについて、もし通信経路上で第三者が文書中の数字を1文字だけ改ざんした場合に起きる結果を選べ。',
+                    prompt: '図A-1のハッシュ関数を用いたデジタル署名検証に関する次の記述 a・b の正誤の組合せとして正しいものを選べ。',
+                    statements: {
+                        a: 'ハッシュ関数は可逆変換であるため、受信したハッシュ値 H から元の正しい文書全文を逆算復元し、改ざんされた文字を自動修復できる。',
+                        b: '通信経路上で第三者が文書中の数字を1文字でも改ざんすると、受信側が再計算したハッシュ値 H\' が大きく変化し、署名を復号した H と一致しなくなるため改ざんを検知できる。'
+                    },
                     opts: [
-                        '受信者が再計算したハッシュ値 H\' が大きく変化し、署名を復号した H と一致しなくなるため改ざんを検知できる。',
-                        '1文字だけの小さな変更であればハッシュ値 H\' は元の H と同じ値のままだが、ファイルサイズの違いだけで検知する。',
-                        'ハッシュ値 H から元の正しい文書全文を逆算復元できるため、改ざんされた1文字が自動的に修復される。',
-                        '署名の検証自体は失敗するが、送信者の公開鍵で文書全体を復号すれば改ざん前の文字列が読める。'
+                        'a：正 ／ b：正',
+                        'a：正 ／ b：誤',
+                        'a：誤 ／ b：正',
+                        'a：誤 ／ b：誤'
                     ],
-                    ans: 0,
-                    explain: 'ハッシュ関数は一方向性（逆算不可）かつ入力が1ビットでも変わると出力が全く別物に激変する特性を持つ。ゆえに H != H\' となり、1文字の改ざんも確実に検知できる！',
+                    ans: 2,
+                    explain: 'a は誤（ハッシュ関数は一方向性であり、ハッシュ値から元の文書を逆算復元することはできない！）。b は正（入力が1ビットでも変わると出力ハッシュ値が激変するため H != H\' で改ざんを確実に検知できる）。',
                     reviewApp: { title: '公開鍵暗号とデジタル署名', url: `${GH_BASE}/joho1-ch5-public-key-lab/` }
                 },
                 {
                     id: 'q2_7',
                     label: 'キ',
                     points: 2,
+                    multi: 2,
                     unit: '第5章：公開鍵暗号（秘匿）vs デジタル署名（認証・完全性）',
-                    prompt: '図A-1のデジタル署名を付与しただけの平文文書をそのままインターネット送信した場合に「達成できること」と「別途暗号化が必要なこと」の組合せを選べ。',
+                    prompt: '図A-1のデジタル署名を付与しただけの「平文文書」をそのままインターネット送信した場合の性質として正しいものを、次の5つから 2 つ選べ（順不同・完答）。',
                     opts: [
-                        'なりすまし防止・改ざん検知は達成できる ／ 通信内容の盗聴防止（機密性）には別途暗号化が必要',
-                        '通信内容の盗聴防止（機密性）は完全に達成できる ／ 改ざん検知には別途ハッシュ化が必要',
-                        '盗聴防止・なりすまし防止・DDoS防御のすべてがデジタル署名単体で完全に達成できる',
-                        'なりすまし防止は達成できるが、ハッシュ値が平文に付くため改ざん検知は一切できない'
+                        '送信者（図書館）本人が発行した文書であることの証明（なりすまし防止）と、途中の改ざん検知（完全性）は達成できる。',
+                        '文書本体も図書館の秘密鍵で完全に秘匿されるため、経路上の第三者が盗聴しても文書の中身は一切読めない。',
+                        'デジタル署名単体でサーバへの大量リクエスト（DDoS攻撃）を自動的に遮断し、可用性を100%保証できる。',
+                        '文書本体は平文のまま送信されるため、通信内容の盗聴防止（機密性）を確保するには別途 TLS 等の暗号化を併用する必要がある。',
+                        'ハッシュ値が平文に添付されているため、文書が1文字でも書き換えられたかどうかを検出することはできない。'
                     ],
-                    ans: 0,
-                    explain: 'デジタル署名は「完全性（改ざん検知）」と「否認防止・本人証明（なりすまし防止）」を実現するが、文書本体自体は平文のままなので第三者に盗み見られる（機密性は別！）。秘匿するにはTLS等の暗号化を併用する。',
+                    ans: [0, 3],
+                    explain: 'デジタル署名が担うのは「本人証明（なりすまし防止・否認防止）」と「改ざん検知（完全性）」であり、文書本体の盗聴防止（機密性）は担わないため別途暗号化併用が必要！この2つが正解。',
                     reviewApp: { title: '公開鍵暗号とデジタル署名', url: `${GH_BASE}/joho1-ch5-public-key-lab/` }
                 },
                 {
@@ -738,16 +882,22 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q2_13',
                     label: 'ス',
                     points: 2,
+                    format: 'ab',
+                    noShuffle: true,
                     unit: '第6章：窓口数増設のトレードオフ評価',
-                    prompt: 'レジを1台から2台へ増設した場合の効果と運用上のトレードオフとして、最も適切な評価を選べ。',
+                    prompt: 'レジを1台から2台へ増設した場合の効果と運用上のトレードオフ（表B-2）に関する次の記述 a・b の正誤の組合せを選べ。',
+                    statements: {
+                        a: 'レジを2台にすると最大待ち時間は 10 分から 1 分へ激減する一方、レジ2に空き時間が生じるなど人件費・設備コストとのバランス検討が必要になる。',
+                        b: '客6名の会計処理時間の合計（21分）自体は変わらないため、レジを2台へ増やしても全客の会計が完了する全終了時刻は 21 分のまま短縮されない。'
+                    },
                     opts: [
-                        '最大待ち時間は10分から1分へ激減するが、レジ2に空き時間が生じるなど人件費・設備コストとのバランス検討が必要。',
-                        'レジを2台にすると全レジの稼働率が必ず100%に保たれ、人件費を一切増やさずに待ち時間を0分にできる。',
-                        'レジを2台にしても客の処理時間合計（21分）は変わらないため、全終了時刻は21分のまま短縮されない。',
-                        'レジを10台まで増やせば客1人あたりの会計処理時間自体が短くなり、全体の収益が10倍になる。'
+                        'a：正 ／ b：正',
+                        'a：正 ／ b：誤',
+                        'a：誤 ／ b：正',
+                        'a：誤 ／ b：誤'
                     ],
-                    ans: 0,
-                    explain: '窓口を増やすと顧客の待ち時間・全終了時刻は大幅に改善する一方、スタッフ増員コストや窓口の遊休時間（稼働率低下）が増えるトレードオフが生じる。サービス品質とコストの最適点を探るのがモデル化の目的だ！',
+                    ans: 1,
+                    explain: 'a は正（待ち時間短縮と人員コスト・遊休時間増加のトレードオフ評価が重要）。b は誤（2台並列処理により全終了時刻は 21 分から 12 分へと 9 分間も短縮される！）。',
                     reviewApp: { title: 'ねこコンビニ・行列パニック', url: `${GH_BASE}/joho1-ch6-queue-panic/` }
                 },
                 {
@@ -808,6 +958,32 @@ window.MOCK_EXAM_2027_VOL3 = {
                         <div class="dlg-line"><span class="dlg-sp">ナスさん：</span><span>新しい注文 <code>i</code> が届いたら、まず01〜06行目の関数 <code>saitan_kichen(Finish)</code> を呼んで、<strong>空き予定時刻 <code>Finish[j]</code> が最も小さいキッチン番号 <code>best</code></strong> を見つけ出すんだね（<strong>【ア】</strong>）。もし2台が同じ時刻に空くときは、番号が小さい方をそのまま優先するよ。</span></div>
                         <div class="dlg-line"><span class="dlg-sp alt">柴犬さん：</span><span>キッチン <code>k</code> が決まったら、19〜22行目で調理開始時刻 <code>kaishi</code> を決めるんだね。もし選ばれたキッチンの空き予定時刻 <code>Finish[k]</code> が注文受付時刻 <code>Arrive[i]</code> より後（まだ前の料理を作っている途中）なら、前の料理が終わる時刻（<strong>【イ】</strong>）から調理を始める。すでに空いていれば受付時刻 <code>Arrive[i]</code> から即スタートだね！</span></div>
                         <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>その通り！そして26行目の所要時間 <code>taiki</code> は「受付時刻から調理完了までのお客さんの待ち＋調理の合計時間」だから、完了時刻 <code>shuryo</code> と受付時刻 <code>Arrive[i]</code> の差で求めるよ（<strong>【ウ】</strong>）。ここで特に注目したいのが31行目の遅延判定 <code>taiki &gt; 10</code> だね。注文0から注文5まで順番に手計算トレースして、注文2の結果（<strong>【エ】</strong>）と全6件終了時の集計出力、さらに「もし31行目を <code>taiki &gt;= 10</code> に書き換えたらどうなるか」（<strong>【オ】</strong>）まで確かめてみよう！</span></div>
+                    </div>
+
+                    <div class="svg-frame" style="margin:8px 0 10px;">
+                        <div class="fig-cap">図3-1：プログラム1（2台キッチン）における注文0〜注文2の割当てタイムライン（遅延判定：<code>taiki &gt; 10</code>）</div>
+                        <svg viewBox="0 0 540 130" class="exam-svg" aria-label="2台キッチン調理スケジューラのタイムライン図">
+                            <rect x="2" y="2" width="536" height="126" rx="10" fill="#130820" stroke="#FB923C" stroke-opacity="0.5" stroke-width="1.5"/>
+                            <line x1="68" y1="98" x2="514" y2="98" stroke="#94A3B8" stroke-width="1.5"/>
+                            <g fill="#94A3B8" font-size="9.5" text-anchor="middle">
+                                <text x="68" y="114">0</text><text x="116" y="114">2</text><text x="164" y="114">4</text>
+                                <text x="212" y="114">6</text><text x="260" y="114">8</text><text x="308" y="114">10</text>
+                                <text x="356" y="114">12</text><text x="404" y="114">14</text><text x="452" y="114">16</text>
+                                <text x="500" y="114">18分</text>
+                            </g>
+                            <text x="58" y="40" text-anchor="end" fill="#FB923C" font-size="11" font-weight="900">K0</text>
+                            <text x="58" y="80" text-anchor="end" fill="#38BDF8" font-size="11" font-weight="900">K1</text>
+
+                            <rect x="68" y="22" width="144" height="26" rx="5" fill="#EA580C" stroke="#FED7AA"/>
+                            <text x="140" y="39" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="900">注文0 (0→6分 / 所要6)</text>
+                            <rect x="214" y="22" width="286" height="26" rx="5" fill="#23123A" stroke="#FDE047" stroke-dasharray="4,3"/>
+                            <text x="357" y="39" text-anchor="middle" fill="#FEF08A" font-size="10" font-weight="900">注文2以降をプログラム1で追跡せよ（【エ】【オ】）</text>
+
+                            <rect x="92" y="62" width="120" height="26" rx="5" fill="#0284C7" stroke="#BAE6FD"/>
+                            <text x="152" y="79" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="900">注文1 (1→6分 / 所要5)</text>
+                            <rect x="214" y="62" width="286" height="26" rx="5" fill="#23123A" stroke="#38BDF8" stroke-dasharray="4,3"/>
+                            <text x="357" y="79" text-anchor="middle" fill="#BAE6FD" font-size="10" font-weight="900">注文2以降の割当て・完了時刻を追跡（【エ】【オ】）</text>
+                        </svg>
                     </div>
 
                     <div class="dncl-block">
@@ -920,13 +1096,16 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q3_1',
                     label: 'ア',
                     points: 2,
+                    format: 'vocab6',
                     unit: '第4章：配列の最小値インデックス探索関数',
-                    prompt: 'プログラム1の 04 行目【ア】に入る、空き予定時刻が最も早いキッチン番号 best を更新する条件式（同値時は番号が小さい方を維持）を選べ。',
+                    prompt: 'プログラム1の 04 行目【ア】に入る、空き予定時刻が最も早いキッチン番号 best を更新する条件式（同値時は番号が小さい方を維持）を次の語群から選べ。',
                     opts: [
                         'Finish[j] < Finish[best]',
                         'Finish[j] <= Finish[best]',
                         'Finish[j] > Finish[best]',
-                        'j < Finish[best]'
+                        'j < Finish[best]',
+                        'Finish[j] >= Finish[best]',
+                        'Finish[j] == Finish[best]'
                     ],
                     ans: 0,
                     explain: '最小値位置を更新するので Finish[j] < Finish[best]！もし等号付きの <= にすると、同時刻に空くキッチンがあった場合に番号の大きい方へ上書きされて仕様違反になる点に注意！',
@@ -1000,13 +1179,16 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q3_6',
                     label: 'カ',
                     points: 3,
+                    format: 'vocab6',
                     unit: '第4章：複合キーソートの第2条件式',
-                    prompt: 'プログラム2の 10 行目【カ】に入る、「VIPランクが同じ場合に限り、調理時間 Cook が短い方を前へ並べる」ための交換条件式を選べ。',
+                    prompt: 'プログラム2の 10 行目【カ】に入る、「VIPランクが同じ場合に限り、調理時間 Cook が短い方を前へ並べる」ための交換条件式を次の語群から選べ。',
                     opts: [
                         'Vip[i1] == Vip[i2] かつ Cook[i1] > Cook[i2]',
                         'Cook[i1] > Cook[i2]',
                         'Vip[i1] == Vip[i2] または Cook[i1] > Cook[i2]',
-                        'Vip[i1] > Vip[i2] かつ Cook[i1] < Cook[i2]'
+                        'Vip[i1] > Vip[i2] かつ Cook[i1] < Cook[i2]',
+                        'Vip[i1] == Vip[i2] かつ Cook[i1] < Cook[i2]',
+                        'Vip[i1] != Vip[i2] かつ Cook[i1] > Cook[i2]'
                     ],
                     ans: 0,
                     explain: '第1キーが同じ（Vip[i1] == Vip[i2]）であることを確認したうえで、左の調理時間の方が長い（Cook[i1] > Cook[i2]）ときに交換する！Vip同値チェックを抜かすとVIP客が後ろへ回される大バグになる。',
@@ -1080,16 +1262,22 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q3_11',
                     label: 'サ',
                     points: 3,
+                    format: 'ab',
+                    noShuffle: true,
                     unit: '第4章：最小台数探索トレース ＆ break忘れバグの挙動',
-                    prompt: 'プログラム2の33〜41行目を正常実行したときの最適台数 best_M と、もし40行目【ケ】を書き忘れたまま実行した場合に最終表示される誤った best_M の組合せを選べ。',
+                    prompt: 'プログラム2の33〜41行目（予算 yosan = 12,000円、1台 3,000円、最大所要10分以下）の実行結果に関する次の記述 a・b の正誤の組合せを選べ。',
+                    statements: {
+                        a: '正常に実行すると M = 3（最大所要 7 分・人件費 9,000 円）で条件を初めて満たして探索を終了し、最適台数として 3 台が表示される。',
+                        b: '40行目【ケ】の「繰り返しを抜ける」を書き忘れたまま実行すると、M = 4（人件費 12,000 円）で best_M が 4 に上書きされた後、M = 5, 6 は予算超過で条件が偽となるため、最終的に 4 台が誤出力される。'
+                    },
                     opts: [
-                        '正常版：3 台 ／ 書き忘れバグ版：4 台',
-                        '正常版：3 台 ／ 書き忘れバグ版：6 台',
-                        '正常版：2 台 ／ 書き忘れバグ版：4 台',
-                        '正常版：4 台 ／ 書き忘れバグ版：6 台'
+                        'a：正 ／ b：正',
+                        'a：正 ／ b：誤',
+                        'a：誤 ／ b：正',
+                        'a：誤 ／ b：誤'
                     ],
                     ans: 0,
-                    explain: 'M=1(22分NG), M=2(11分NG), M=3(7分・9,000円→OK！正常版はここで break して 3台)。もし break を忘れると M=4(7分・12,000円 <= 12,000円)も真になって best_M=4 に上書きされ、M=5(15,000円)・M=6(18,000円)は予算超過で偽になるため最終的に 4台が表示されてしまう！',
+                    explain: 'a・b ともに正！M=1(22分NG), M=2(11分NG), M=3(7分・9,000円→OK！)。break を忘れると M=4(7分・12,000円 <= 12,000円)も真になって上書きされ、M=5(15,000円)・M=6(18,000円)は予算超過でスキップされるため 6台ではなく 4台が出力されるのが絶妙な引っかけ！',
                     reviewApp: { title: 'ループ・オブ・ザ・デッド（条件反復＆break）', url: `${GH_BASE}/joho1-ch4-zombie-loop/` }
                 }
             ],
@@ -1227,12 +1415,84 @@ window.MOCK_EXAM_2027_VOL3 = {
                         <div class="dlg-line"><span class="dlg-sp alt">たこ焼きさん：</span><span>逆に、もし別のルーレットで当たりが <code>15回</code> だったら、15回以上は1,000回中 <code>68回（6.8%）</code> 起きるから有意水準 <code>5%</code> を超えて帰無仮説を棄却できないね。そのときは「このルーレットには細工が一切ないことが100%証明された！」と断言していいの？</span></div>
                         <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>そこが統計的仮説検定で最もひっかかりやすい論理ポイントだよ！「棄却できない」とは何を意味するのか、さらに本当は細工がないのに偶然2.1%を引いて「細工あり」と誤判定してしまう誤りの名称（<strong>【イ】【ウ】</strong>）もしっかり整理しておこう。</span></div>
                     </div>
+                    <div class="exam-cond-box" style="margin-top:8px;">
+                        <div class="exam-cond-title">🎲 【統計的仮説検定の設計手順メモ】</div>
+                        <ol>
+                            <li><strong>帰無仮説 H₀</strong>：「当たり確率はちょうど 20%（細工なし）」 ／ <strong>対立仮説 H₁</strong>：「当たり確率は 20% より高い」</li>
+                            <li><strong>有意水準 α</strong>：実験前に <strong>5%（0.05）</strong> と固定する（結果を見てから事後変更しない）。</li>
+                            <li><strong>p値の判定</strong>：H₀ のもとで観測値（17回）以上に極端な事象が偶然起こる確率（p値）が <code>5% 未満</code> なら H₀ を棄却、<code>5% 以上</code> なら棄却せず判断を留保する。</li>
+                        </ol>
+                    </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【ア】【イ】【ウ】</strong> に解答せよ。</p>
                 </div>
 
                 <div class="sub-block">
                     <h4>問2　ヒストグラム vs 箱ひげ図の特性とデータクレンジングの罠</h4>
                     <p>次に2人は、文化祭アンケートの「滞在時間（分）」データを集計しようとしたところ、CSVファイルの未回答欄にシステムの初期コードとして <strong><code>-99</code></strong> や <strong><code>0</code></strong> が混入していたことに気づいた。また、午前組（1つの山で右に長い裾がある分布）と午後組（短時間層と長時間層の<strong>2つの山＝二峰性</strong>に分かれた分布）について、ヒストグラムと箱ひげ図を見比べた。</p>
+                    <div class="fig-cap">表4-2：アンケート「滞在時間（分）」生CSVデータの先頭6件サンプル（クレンジング前）</div>
+                    <table class="exam-table compact">
+                        <thead>
+                            <tr><th>回答ID</th><th>来場区分</th><th>滞在時間（分）</th><th>備考・システム記録</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>R001</td><td>午前組</td><td>45</td><td>正常回答</td></tr>
+                            <tr><td>R002</td><td>午前組</td><td><strong>-99</strong></td><td>未回答時のシステム自動入力コード</td></tr>
+                            <tr><td>R003</td><td>午前組</td><td>240</td><td>部活OBによる長時間滞在（実測正常値）</td></tr>
+                            <tr><td>R004</td><td>午後組</td><td><strong>0</strong></td><td>滞在時間欄が空欄のまま送信された未入力値</td></tr>
+                            <tr><td>R005</td><td>午後組</td><td>30</td><td>正常回答（短時間層）</td></tr>
+                            <tr><td>R006</td><td>午後組</td><td>135</td><td>正常回答（長時間層）</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="svg-frame" style="margin-top:8px;">
+                        <div class="fig-cap">図4-2A：午前組（右に長い裾）vs 午後組（二峰性）のヒストグラムと箱ひげ図の対比</div>
+                        <svg viewBox="0 0 540 162" class="exam-svg" aria-label="右裾長い分布と二峰性分布のヒストグラムと箱ひげ図比較">
+                            <rect x="2" y="2" width="536" height="158" rx="10" fill="#130820" stroke="#A3E635" stroke-opacity="0.5" stroke-width="1.5"/>
+                            <!-- 左：午前組（右に長い裾） -->
+                            <text x="136" y="21" text-anchor="middle" fill="#FDE047" font-size="11" font-weight="900">午前組：右に長い裾を引く分布</text>
+                            <line x1="26" y1="104" x2="246" y2="104" stroke="#94A3B8" stroke-width="1.5"/>
+                            <g fill="#38BDF8" fill-opacity="0.78">
+                                <rect x="34" y="54" width="22" height="50"/>
+                                <rect x="58" y="34" width="22" height="70"/>
+                                <rect x="82" y="60" width="22" height="44"/>
+                                <rect x="106" y="78" width="22" height="26"/>
+                                <rect x="130" y="90" width="22" height="14"/>
+                                <rect x="154" y="95" width="22" height="9"/>
+                                <rect x="178" y="98" width="22" height="6"/>
+                                <rect x="202" y="99" width="22" height="5"/>
+                            </g>
+                            <!-- 箱ひげ図（左） -->
+                            <line x1="40" y1="126" x2="220" y2="126" stroke="#FDE047" stroke-width="2"/>
+                            <rect x="58" y="118" width="56" height="16" fill="#0284C7" fill-opacity="0.6" stroke="#38BDF8"/>
+                            <line x1="76" y1="118" x2="76" y2="134" stroke="#FDE047" stroke-width="2.5"/>
+                            <text x="136" y="150" text-anchor="middle" fill="#BAE6FD" font-size="9.5" font-weight="800">一部の極大な値に平均値が右へ引かれる</text>
+
+                            <line x1="270" y1="18" x2="270" y2="148" stroke="#334155" stroke-dasharray="4,4"/>
+
+                            <!-- 右：午後組（二峰性） -->
+                            <text x="404" y="21" text-anchor="middle" fill="#F472B6" font-size="11" font-weight="900">午後組：2つの山（二峰性分布）</text>
+                            <line x1="294" y1="104" x2="514" y2="104" stroke="#94A3B8" stroke-width="1.5"/>
+                            <g fill="#F472B6" fill-opacity="0.78">
+                                <rect x="302" y="62" width="22" height="42"/>
+                                <rect x="326" y="38" width="22" height="66"/>
+                                <rect x="350" y="72" width="22" height="32"/>
+                                <rect x="374" y="96" width="22" height="8"/>
+                                <rect x="398" y="96" width="22" height="8"/>
+                                <rect x="422" y="70" width="22" height="34"/>
+                                <rect x="446" y="38" width="22" height="66"/>
+                                <rect x="470" y="66" width="22" height="38"/>
+                            </g>
+                            <!-- 箱ひげ図（右） -->
+                            <line x1="308" y1="126" x2="492" y2="126" stroke="#FDE047" stroke-width="2"/>
+                            <rect x="336" y="118" width="124" height="16" fill="#DB2777" fill-opacity="0.55" stroke="#F472B6"/>
+                            <line x1="398" y1="118" x2="398" y2="134" stroke="#FDE047" stroke-width="2.5"/>
+                            <text x="404" y="150" text-anchor="middle" fill="#FBCFE8" font-size="9.5" font-weight="800">箱ひげ図だけでは「谷と2つの山」が見えない!</text>
+                        </svg>
+                    </div>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp">おにぎりさん：</span><span>表4-2を見て！未回答の <code>-99</code> や <code>0</code> が混じったまま平均値を出したら、滞在時間が実態よりずっと短く計算されちゃうよ（<strong>【エ】</strong>）！</span></div>
+                        <div class="dlg-line"><span class="dlg-sp alt">たこ焼きさん：</span><span>しかも<strong>図4-2A</strong>の右（午後組）を見比べて驚いたよ！箱ひげ図だけを見ると左右対称でふつうの1つの山に見えるのに、ヒストグラムに描いたら「30分前後の短時間層」と「135分前後の長時間層」の2つの山に真っ二つに分かれていたんだ（<strong>【オ】</strong>）！</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>とても重要な気づきだね！さらに左の午前組のように「右に長い裾を引く分布」では、平均値と中央値のどちらが大きくなるかも図4-2Aから直感的に確認しておこう（<strong>【カ】</strong>）。</span></div>
+                    </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【エ】【オ】【カ】</strong> に解答せよ。</p>
                 </div>
 
@@ -1277,6 +1537,22 @@ window.MOCK_EXAM_2027_VOL3 = {
                             <text x="486" y="48" text-anchor="end" fill="#FEF08A" font-size="10" font-weight="900">★体育館メインステージ (50枚, 600人)</text>
                         </svg>
                     </div>
+                    <div class="fig-cap" style="margin-top:8px;">表4-3：模擬店15団体のポスター枚数 x と来場者数 y の比較統計表</div>
+                    <table class="exam-table compact">
+                        <thead>
+                            <tr><th>集計対象</th><th>団体数</th><th>ポスター枚数 x の範囲</th><th>来場者数 y の範囲</th><th>相関係数 r</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><strong>全15団体</strong>（体育館を含む）</td><td>15</td><td>5 〜 50 枚</td><td>70 〜 600 人</td><td><strong>r = +0.92</strong></td></tr>
+                            <tr><td><strong>一般14教室のみ</strong>（青点）</td><td>14</td><td>5 〜 18 枚</td><td>70 〜 130 人</td><td><strong>r = +0.08</strong></td></tr>
+                            <tr><td>体育館メインステージ（赤点）</td><td>1</td><td>50 枚</td><td>600 人</td><td>（収容規模が異なる別枠）</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="exam-dialog">
+                        <div class="dlg-line"><span class="dlg-sp">おにぎりさん：</span><span>表4-3と図4-2を見て背筋が凍ったよ…！もし散布図を描かずに <code>r = +0.92</code> という数字だけ信じて「来年は全教室ポスターを50枚貼ろう！」って提案していたら大失敗するところだったね（<strong>【キ】【ク】</strong>）。</span></div>
+                        <div class="dlg-line"><span class="dlg-sp alt">たこ焼きさん：</span><span>でも体育館メインステージの「50枚・600人」って入力ミスじゃなくて実際に起きたデータだよね？この外れ値はどう扱うのが誠実な分析なのかな（<strong>【ケ】</strong>）？それに、もし別のデータで綺麗なU字型（放物線）の規則があったとき、相関係数 <code>r</code> はどうなるんだろう（<strong>【コ】</strong>）？</span></div>
+                        <div class="dlg-line"><span class="dlg-sp teacher">先生：</span><span>良い質問だね！外れ値は「入力ミス」か「実在する異質カテゴリ」かを必ず確認して層別・分離報告するのが鉄則だよ。また相関係数 <code>r</code> はあくまで「直線的な相関」しか測れない弱点があるんだ。最後に、一般14教室でポスター枚数単独の効果が薄かった事実を踏まえ、<strong>PPDACサイクル</strong>で次年度へどう改善提案を繋げるかもまとめよう（<strong>【サ】</strong>）。</span></div>
+                    </div>
                     <p class="exam-q-ref">→ 右側の空欄 <strong>【キ】【ク】【ケ】【コ】【サ】</strong> に解答せよ。</p>
                 </div>
             `,
@@ -1301,16 +1577,22 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q4_2',
                     label: 'イ',
                     points: 3,
+                    format: 'ab',
+                    noShuffle: true,
                     unit: '第6章：帰無仮説が棄却できないときの正しい解釈',
-                    prompt: '別のルーレットで当たりが 15 回（15回以上の発生確率 6.8% ＞ 有意水準 5%）となり帰無仮説を棄却できなかったときの、統計学的に正しい結論表現を選べ。',
+                    prompt: '別のルーレットで当たりが 15 回（15回以上の発生確率 6.8% ＞ 有意水準 5%）となり帰無仮説を棄却できなかったときの結論・手続きに関する次の記述 a・b の正誤の組合せを選べ。',
+                    statements: {
+                        a: '帰無仮説を棄却できなかったため、「このルーレットの当たり確率は厳密に 20.0% であり、細工が一切ないことが数学的に 100% 証明された」と断定できる。',
+                        b: '当初設定した有意水準 5% では棄却できなかったが、結果を見た後に有意水準を事後的に 10% へ変更すれば 6.8% < 10% となるため、「細工あり」と発表してよい。'
+                    },
                     opts: [
-                        '「当たり確率が 20% より高いとまでは言えない（細工がある十分な証拠は得られなかった）」と留保する。',
-                        '「当たり確率が厳密に 20.0% であり、細工が一切ないことが数学的に100%証明された」と断定する。',
-                        '「有意水準を事後に 10% へ変更すれば棄却できるため、後から基準を変えて細工ありと発表する」。',
-                        '「シミュレーション回数を1,000回から10回へ減らして、都合のよい結果が出た回だけ採用する」。'
+                        'a：正 ／ b：正',
+                        'a：正 ／ b：誤',
+                        'a：誤 ／ b：正',
+                        'a：誤 ／ b：誤'
                     ],
-                    ans: 0,
-                    explain: '仮説検定は背理法に似た仕組み！棄却できなかったときは「差があると判断する十分な証拠がない（＝言えない）」にとどまり、「差がゼロだと証明された」とは絶対に言えない。また事後的な有意水準の書き換え（pハッキング）は厳禁！',
+                    ans: 3,
+                    explain: 'a・b ともに誤！棄却できないときは「差があるとは言えない（十分な証拠がない）」と留保するにとどまり、差ゼロの証明にはならない！また結果を見てから有意水準を都合よく書き換える行為（pハッキング）は統計学的に厳禁！',
                     reviewApp: { title: 'サイコロ神社の豪運猫', url: `${GH_BASE}/joho1-ch6-dice-shrine/` }
                 },
                 {
@@ -1349,29 +1631,34 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q4_5',
                     label: 'オ',
                     points: 2,
-                    unit: '第6章：ヒストグラム vs 箱ひげ図（二峰性の見落とし）',
-                    prompt: '問2の午後組のように「短時間層と長時間層の2つの山に分かれる分布（二峰性）」を分析する際、箱ひげ図だけでは読み取れない特徴と適切なグラフ選択を選べ。',
+                    multi: 2,
+                    unit: '第6章：ヒストグラム vs 箱ひげ図（二峰性・分布形状）',
+                    prompt: '図4-2A（午前組・午後組のヒストグラムと箱ひげ図）から読み取れるグラフ特性および分布の読み取りとして正しいものを、次の5つから 2 つ選べ（順不同・完答）。',
                     opts: [
-                        '箱ひげ図は四分位数のみを示すため山が2つある二峰性を見落とす恐れがあり、ヒストグラムを併用すべき。',
-                        '箱ひげ図には必ず山の個数と最頻値が正確に描画されるため、ヒストグラムを作成する意義はない。',
+                        '箱ひげ図は五数要約に特化しているため、午後組のように山が2つに分かれる二峰性を見落とす恐れがあり、ヒストグラムを併用すべきである。',
+                        '箱ひげ図には必ず山の個数と最頻値が正確に描画されるため、ヒストグラムを作成する意義はまったくない。',
+                        '箱ひげ図は複数グループの中央値や四分位範囲を1画面で横に並べて比較する用途に優れ、ヒストグラムは分布の詳細な山・谷の把握に優れる。',
                         '二峰性の分布では中央値が常に最大値と一致するため、箱ひげ図の箱が1本の線に潰れて即座に判別できる。',
                         'ヒストグラムは質的データの割合比較専用であり、滞在時間のような量的データには使用できない。'
                     ],
-                    ans: 0,
-                    explain: '箱ひげ図は「最小値・Q1・中央値・Q3・最大値」の5数要約に優れ複数群比較に強い一方、箱の内部が1つの山か2つの山（二峰性）かまでは見えない！分布の形状把握にはヒストグラム併用が必須だ。',
+                    ans: [0, 2],
+                    explain: '箱ひげ図は複数群の中央値・IQR比較に強い一方、箱内部の二峰性（山と谷）が見えない弱点があるためヒストグラムと役割分担して併用するのが鉄則！この2つが正解。',
                     reviewApp: { title: 'データ分析刑事・一匹狼の事件簿', url: `${GH_BASE}/joho1-ch6-data-detective/` }
                 },
                 {
                     id: 'q4_6',
                     label: 'カ',
                     points: 2,
+                    format: 'vocab6',
                     unit: '第6章：歪んだ分布（右に裾が長い）と代表値の大小関係',
-                    prompt: '問2の午前組のように、大部分のデータは小さめの値に集まりつつ一部の極めて大きな値によって「右に長い裾を引く分布」における、平均値と中央値の一般的な大小関係を選べ。',
+                    prompt: '図4-2Aの午前組のように、大部分のデータは小さめの値に集まりつつ一部の極めて大きな値によって「右に長い裾を引く分布」における代表値の一般的な大小関係を次の語群から選べ。',
                     opts: [
                         '平均値 ＞ 中央値（一部の極端に大きい値に平均値が右へ引っ張られるため）',
                         '平均値 ＜ 中央値（一部の極端に大きい値に中央値が右へ引っ張られるため）',
                         '平均値 ＝ 中央値（分布の左右が非対称でも両者は常に厳密に一致するため）',
-                        '最頻値 ＞ 平均値（裾が右に長いほど最頻値が最大値に近づくため）'
+                        '最頻値 ＞ 平均値（裾が右に長いほど最頻値が最大値に近づくため）',
+                        '最小値 ＞ 中央値（右裾が長いと最小値が中央値を追い越すため）',
+                        '四分位範囲 ＝ 0（右裾が長い分布では中央50%がすべて同一値になるため）'
                     ],
                     ans: 0,
                     explain: '所得分布や滞在時間のように右に長い裾（高値の外れ値側）を引く分布では、平均値が大きい値に引っ張られて「最頻値 ＜ 中央値 ＜ 平均値」になりやすい！実態把握には外れ値に強い中央値も併記しよう。',
@@ -1397,16 +1684,22 @@ window.MOCK_EXAM_2027_VOL3 = {
                     id: 'q4_8',
                     label: 'ク',
                     points: 3,
+                    format: 'ab',
+                    noShuffle: true,
                     unit: '第6章：散布図可視化の重要性（アンスコムの数値例）',
-                    prompt: '図4-2の結果から得られるデータ分析上の最も重要な教訓として、正しい記述を選べ。',
+                    prompt: '図4-2・表4-3の結果から得られるデータ分析上の教訓に関する次の記述 a・b の正誤の組合せを選べ。',
+                    statements: {
+                        a: '相関係数 r などの要約統計量だけで結論を出さず、必ず散布図を描いて外れ値や異質なグループの混在を目視確認する必要がある。',
+                        b: '散布図上で外れ値が1点でも見つかった場合は、その発生理由や入力ミスかどうかの確認を一切行わず、常に機械的に永久削除するのが統計学の鉄則である。'
+                    },
                     opts: [
-                        '相関係数 r などの要約統計量だけで結論を出さず、必ず散布図を描いて外れ値や異質なグループの混在を目視確認する。',
-                        '相関係数が +0.90 を超えていれば例外なく強い線形関係が存在するため、散布図を描く手間は省いてよい。',
-                        '相関係数を高く見せたい場合は、性質の異なる大規模会場のデータを意図的に1点だけ混ぜて計算するのが望ましい。',
-                        '外れ値が1点でも見つかったら、その理由や背景を一切調べずに常に機械的にデータから永久削除すべきである。'
+                        'a：正 ／ b：正',
+                        'a：正 ／ b：誤',
+                        'a：誤 ／ b：正',
+                        'a：誤 ／ b：誤'
                     ],
-                    ans: 0,
-                    explain: '平均値・標準偏差・相関係数などの要約統計量がまったく同じでも、散布図を描くと「外れ値1点」「U字曲線」「2群混在」など全く別物だったという例（アンスコムの数値例）は有名！まず可視化が鉄則だ。',
+                    ans: 1,
+                    explain: 'a は正（平均・標準偏差・相関係数が一致しても散布図の形が全く異なるアンスコムの数値例のように可視化は不可欠）。b は誤（外れ値には入力ミスと「体育館ステージのような実在する別規模データ」があるため、必ず原因を確認し必要に応じて層別・分離報告する！）。',
                     reviewApp: { title: 'データ分析刑事・一匹狼の事件簿', url: `${GH_BASE}/joho1-ch6-data-detective/` }
                 },
                 {

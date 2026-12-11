@@ -26,7 +26,7 @@
         soundEngine: sound
     });
 
-    const CIRCLED = ['①', '②', '③', '④'];
+    const CIRCLED = ['⓪', '①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨'];
 
     const state = {
         mode: 'full',
@@ -80,25 +80,96 @@
         return list;
     }
 
+    function isQuestionAnswered(q) {
+        const sh = state.shuffledMap[q.id];
+        const chosen = state.answers[q.id];
+        if (sh && sh.multi > 1) {
+            return Array.isArray(chosen) && chosen.length === sh.multi;
+        }
+        return chosen !== undefined;
+    }
+
+    function isQuestionCorrect(q) {
+        const sh = state.shuffledMap[q.id];
+        const chosen = state.answers[q.id];
+        if (!sh) return false;
+        if (sh.multi > 1) {
+            if (!Array.isArray(chosen) || chosen.length !== sh.multi) return false;
+            const sorted = [...chosen].sort((a, b) => a - b);
+            return sorted.length === sh.ansList.length && sorted.every((v, i) => v === sh.ansList[i]);
+        }
+        return chosen === sh.ans;
+    }
+
+    function formatChosenText(sh, chosen) {
+        if (!sh) return '（未解答）';
+        if (sh.multi > 1) {
+            if (!Array.isArray(chosen) || chosen.length === 0) return '（未解答）';
+            const sorted = [...chosen].sort((a, b) => a - b);
+            const txt = sorted.map((i) => `${CIRCLED[i]} ${sh.opts[i]}`).join(' ／ ');
+            return sorted.length < sh.multi ? `${txt}（未完：${sorted.length}/${sh.multi}選択）` : txt;
+        }
+        return chosen !== undefined ? `${CIRCLED[chosen]} ${sh.opts[chosen]}` : '（未解答）';
+    }
+
+    function formatCorrectText(sh) {
+        if (!sh) return '';
+        if (sh.multi > 1) {
+            return sh.ansList.map((i) => `${CIRCLED[i]} ${sh.opts[i]}`).join(' ／ ');
+        }
+        return `${CIRCLED[sh.ans]} ${sh.opts[sh.ans]}`;
+    }
+
+    function formatCorrectNums(sh) {
+        if (!sh) return '';
+        return sh.ansList.map((i) => CIRCLED[i]).join('・');
+    }
+
     function prepareShuffledChoices() {
         const allQs = [];
         DATA.sections.forEach((sec) => sec.questions.forEach((q) => allQs.push(q)));
-        const slots = LegoUI.buildBalancedSlots(allQs.length, 4);
+        const slots4 = LegoUI.buildBalancedSlots(allQs.length, 4);
+        const slots6 = LegoUI.buildBalancedSlots(allQs.length, 6);
         state.shuffledMap = {};
         allQs.forEach((q, idx) => {
-            const correctText = q.opts[q.ans];
-            const distractors = q.opts.filter((_, i) => i !== q.ans);
-            for (let i = distractors.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [distractors[i], distractors[j]] = [distractors[j], distractors[i]];
+            const multi = q.multi && q.multi > 1 ? q.multi : 1;
+            if (multi > 1) {
+                const origAns = Array.isArray(q.ans) ? q.ans : [q.ans];
+                const items = q.opts.map((text, i) => ({ text, isAns: origAns.includes(i) }));
+                if (!q.noShuffle) {
+                    for (let i = items.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [items[i], items[j]] = [items[j], items[i]];
+                    }
+                }
+                const newOpts = items.map((it) => it.text);
+                const ansList = [];
+                items.forEach((it, i) => { if (it.isAns) ansList.push(i); });
+                state.shuffledMap[q.id] = { opts: newOpts, ans: null, ansList, multi, format: q.format || 'multi2' };
+            } else if (q.noShuffle || q.format === 'ab') {
+                state.shuffledMap[q.id] = { opts: [...q.opts], ans: q.ans, ansList: [q.ans], multi: 1, format: q.format || 'ab' };
+            } else {
+                const correctText = q.opts[q.ans];
+                const distractors = q.opts.filter((_, i) => i !== q.ans);
+                for (let i = distractors.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [distractors[i], distractors[j]] = [distractors[j], distractors[i]];
+                }
+                const pool = q.opts.length === 6 ? slots6 : slots4;
+                const ansSlot = pool[idx] % q.opts.length;
+                const newOpts = [];
+                let d = 0;
+                for (let s = 0; s < q.opts.length; s++) {
+                    newOpts.push(s === ansSlot ? correctText : distractors[d++]);
+                }
+                state.shuffledMap[q.id] = {
+                    opts: newOpts,
+                    ans: ansSlot,
+                    ansList: [ansSlot],
+                    multi: 1,
+                    format: q.format || (q.opts.length >= 5 ? 'vocab6' : 'single4')
+                };
             }
-            const ansSlot = slots[idx] % q.opts.length;
-            const newOpts = [];
-            let d = 0;
-            for (let s = 0; s < q.opts.length; s++) {
-                newOpts.push(s === ansSlot ? correctText : distractors[d++]);
-            }
-            state.shuffledMap[q.id] = { opts: newOpts, ans: ansSlot };
         });
     }
 
@@ -203,7 +274,7 @@
         const activeList = getAllActiveQuestions();
         let ansCnt = 0;
         activeList.forEach(({ q }) => {
-            if (state.answers[q.id] !== undefined) ansCnt++;
+            if (isQuestionAnswered(q)) ansCnt++;
         });
         const ansEl = $('answered-count');
         const totEl = $('total-q-count');
@@ -219,7 +290,7 @@
             if (!state.activeSectionIds.includes(sec.id)) return;
             const secQs = sec.questions.filter((q) => !state.drillQIds || state.drillQIds.has(q.id));
             if (secQs.length === 0) return;
-            const doneCnt = secQs.filter((q) => state.answers[q.id] !== undefined).length;
+            const doneCnt = secQs.filter((q) => isQuestionAnswered(q)).length;
             const flagCnt = secQs.filter((q) => state.flags[q.id]).length;
             const gInfo = state.gradedSections[sec.id];
             const btn = document.createElement('button');
@@ -273,10 +344,8 @@
         let max = 0;
         let correctCnt = 0;
         secQs.forEach((q) => {
-            const sh = state.shuffledMap[q.id];
-            const chosen = state.answers[q.id];
             max += q.points;
-            if (chosen === sh.ans) {
+            if (isQuestionCorrect(q)) {
                 score += q.points;
                 correctCnt += 1;
             }
@@ -370,14 +439,26 @@
             targetQs.forEach((q) => {
                 const sh = state.shuffledMap[q.id];
                 const chosen = state.answers[q.id];
+                const isMulti = sh.multi > 1;
+                const chosenList = isMulti ? (Array.isArray(chosen) ? chosen : []) : (chosen !== undefined ? [chosen] : []);
+                const answered = isQuestionAnswered(q);
                 const isFlag = Boolean(state.flags[q.id]);
-                const revealJudge = isGraded || (state.mode === 'drill' && chosen !== undefined);
+                const revealJudge = isGraded || (state.mode === 'drill' && answered);
 
                 const card = document.createElement('div');
                 card.className = 'q-card'
-                    + (chosen !== undefined ? ' answered' : '')
+                    + (answered ? ' answered' : '')
                     + (isFlag ? ' flagged' : '');
                 card.dataset.qid = q.id;
+
+                let fmtBadge = '';
+                if (sh.format === 'ab') {
+                    fmtBadge = '<span class="q-format-pill fmt-ab">⚖️ a・b正誤組合せ</span>';
+                } else if (isMulti) {
+                    fmtBadge = `<span class="q-format-pill fmt-multi">☑️ ${sh.multi}つ選択（${chosenList.length}/${sh.multi}）</span>`;
+                } else if (sh.opts.length >= 5) {
+                    fmtBadge = `<span class="q-format-pill fmt-vocab">📝 ${sh.opts.length}択語群</span>`;
+                }
 
                 const head = document.createElement('div');
                 head.className = 'q-card-head';
@@ -385,6 +466,7 @@
                     <div class="q-badges">
                         <span class="q-label-pill">【${q.label}】</span>
                         <span class="q-pts-pill">${q.points}点</span>
+                        ${fmtBadge}
                         <span class="q-unit-pill">${q.unit}</span>
                     </div>
                 `;
@@ -406,16 +488,27 @@
                 pr.textContent = q.prompt;
                 card.appendChild(pr);
 
+                if (q.statements && (q.statements.a || q.statements.b)) {
+                    const abBox = document.createElement('div');
+                    abBox.className = 'ab-stmt-box';
+                    abBox.innerHTML = `
+                        <div class="ab-stmt-row"><span class="ab-tag">a</span><span>${escapeHtml(q.statements.a || '')}</span></div>
+                        <div class="ab-stmt-row"><span class="ab-tag">b</span><span>${escapeHtml(q.statements.b || '')}</span></div>
+                    `;
+                    card.appendChild(abBox);
+                }
+
                 const choicesDiv = document.createElement('div');
                 choicesDiv.className = 'q-choices';
                 sh.opts.forEach((optText, idx) => {
                     const cBtn = document.createElement('button');
                     cBtn.type = 'button';
                     cBtn.className = 'choice-btn' + (isGraded ? ' locked' : '');
-                    if (chosen === idx) cBtn.classList.add('selected');
+                    const isPicked = chosenList.includes(idx);
+                    if (isPicked) cBtn.classList.add('selected');
                     if (revealJudge) {
-                        if (idx === sh.ans) cBtn.classList.add('correct-now');
-                        else if (idx === chosen) cBtn.classList.add('wrong-now');
+                        if (sh.ansList.includes(idx)) cBtn.classList.add('correct-now');
+                        else if (isPicked) cBtn.classList.add('wrong-now');
                     }
                     cBtn.innerHTML = `<span class="choice-num">${CIRCLED[idx]}</span><span></span>`;
                     const textSpan = cBtn.querySelectorAll('span')[1];
@@ -423,12 +516,31 @@
 
                     cBtn.addEventListener('click', () => {
                         if (isGraded) return;
-                        state.answers[q.id] = idx;
-                        if (state.mode === 'drill') {
-                            if (idx === sh.ans) sound.playSuccess();
-                            else sound.playHarisen();
+                        if (isMulti) {
+                            const cur = Array.isArray(state.answers[q.id]) ? [...state.answers[q.id]] : [];
+                            const pos = cur.indexOf(idx);
+                            if (pos >= 0) {
+                                cur.splice(pos, 1);
+                            } else {
+                                if (cur.length >= sh.multi) cur.shift();
+                                cur.push(idx);
+                            }
+                            if (cur.length === 0) delete state.answers[q.id];
+                            else state.answers[q.id] = cur;
+                            if (state.mode === 'drill' && cur.length === sh.multi) {
+                                if (isQuestionCorrect(q)) sound.playSuccess();
+                                else sound.playHarisen();
+                            } else {
+                                sound.playLightOn();
+                            }
                         } else {
-                            sound.playLightOn();
+                            state.answers[q.id] = idx;
+                            if (state.mode === 'drill') {
+                                if (idx === sh.ans) sound.playSuccess();
+                                else sound.playHarisen();
+                            } else {
+                                sound.playLightOn();
+                            }
                         }
                         renderSectionTabs();
                         updateProgressUI();
@@ -441,12 +553,13 @@
                 if (revealJudge) {
                     const exp = document.createElement('div');
                     exp.className = 'instant-explain';
-                    const isOk = chosen === sh.ans;
+                    const isOk = isQuestionCorrect(q);
+                    const corrNums = formatCorrectNums(sh);
                     const headTxt = isOk
                         ? `⭕ 正解！（+${q.points}点）`
-                        : (chosen === undefined
-                            ? `⚠️ 未解答（正解は ${CIRCLED[sh.ans]}）`
-                            : `❌ 不正解（正解は ${CIRCLED[sh.ans]}）`);
+                        : (!answered
+                            ? `⚠️ 未解答（正解は ${corrNums}）`
+                            : `❌ 不正解（正解は ${corrNums}）`);
                     const revHtml = (!isOk && q.reviewApp)
                         ? `<br><a class="inline-review-link" href="${q.reviewApp.url}" target="_blank" rel="noopener noreferrer">🚀 復習アプリ：${escapeHtml(q.reviewApp.title)} ↗</a>`
                         : '';
@@ -525,7 +638,7 @@
             }
             const sh = state.shuffledMap[q.id];
             const chosen = state.answers[q.id];
-            const isCorrect = chosen === sh.ans;
+            const isCorrect = isQuestionCorrect(q);
 
             maxScore += q.points;
             sectionStats[sec.id].max += q.points;
@@ -545,8 +658,8 @@
                 isCorrect,
                 chosen,
                 correctIdx: sh.ans,
-                chosenText: chosen !== undefined ? `${CIRCLED[chosen]} ${sh.opts[chosen]}` : '（未解答）',
-                correctText: `${CIRCLED[sh.ans]} ${sh.opts[sh.ans]}`
+                chosenText: formatChosenText(sh, chosen),
+                correctText: formatCorrectText(sh)
             });
         });
 
