@@ -117,24 +117,27 @@ code, pre {
 
 .hero-media-wrap {
     position: relative;
+    max-width: 480px;
+    margin: 0 auto 12px;
     border-radius: 14px;
     overflow: hidden;
     border: 2px solid rgba(251, 146, 60, 0.68);
-    margin-bottom: 14px;
+    background: #12081E;
 }
 
-.hero-img { width: 100%; max-height: 365px; object-fit: cover; display: block; }
+.hero-img { width: 100%; height: auto; display: block; }
 
 .hero-ribbon {
-    position: absolute;
-    bottom: 10px;
-    right: 10px;
-    background: rgba(18, 8, 30, 0.92);
+    position: static;
+    display: block;
+    text-align: center;
+    background: rgba(18, 8, 30, 0.95);
     color: #FDBA74;
-    border: 1.5px solid var(--exam-amber);
-    border-radius: 999px;
-    padding: 4px 13px;
-    font-size: 0.76rem;
+    border: none;
+    border-top: 1.5px solid rgba(251, 146, 60, 0.6);
+    border-radius: 0;
+    padding: 5px 10px;
+    font-size: 0.72rem;
     font-weight: 800;
 }
 
@@ -668,8 +671,9 @@ code, pre {
 
 .result-clear-img {
     width: 100%;
-    max-height: 270px;
-    object-fit: cover;
+    max-width: 420px;
+    height: auto;
+    margin: 0 auto;
     border-radius: 14px;
     border: 2px solid var(--exam-amber);
     display: block;
