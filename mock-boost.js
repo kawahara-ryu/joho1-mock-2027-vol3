@@ -790,13 +790,15 @@
             blk.dataset.prog = progNum;
             const pre = blk.querySelector('pre.dncl-code');
             if (!pre || pre.dataset.wrapped === '1') return;
-            const lines = pre.innerHTML.split('\n');
-            const wrapped = lines.map((lineHtml) => {
-                if (!lineHtml.trim()) return lineHtml;
+            const rawLines = pre.innerHTML.replace(/\r\n/g, '\n').split('\n');
+            while (rawLines.length && !rawLines[0].trim()) rawLines.shift();
+            while (rawLines.length && !rawLines[rawLines.length - 1].trim()) rawLines.pop();
+            const wrapped = rawLines.map((lineHtml) => {
+                if (!lineHtml.trim()) return '<span class="dncl-line dncl-empty"> </span>';
                 const mLn = lineHtml.match(/<span class="ln">\s*(\d+)\s*<\/span>/);
                 const lnAttr = mLn ? ` data-ln="${mLn[1].padStart(2, '0')}"` : '';
                 return `<span class="dncl-line" data-prog="${progNum}"${lnAttr}>${lineHtml}</span>`;
-            }).join('\n');
+            }).join('');
             pre.innerHTML = wrapped;
             pre.dataset.wrapped = '1';
         });
