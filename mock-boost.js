@@ -238,6 +238,34 @@
         }
     };
 
+    // ===== 🐣 初心者並走ガイド：単元別・基礎ゼロ向け解き方ステップ辞書（24ジャンル） =====
+    const GUIDE_UNIT_HINTS = [
+        { keys: ['著作権', 'CC', 'クリエイティブ', '引用'], text: '著作権は「作品を作った瞬間」に自動で発生！引用は主従関係・出典明記・カギ括弧など明確区分が必須。CCは BY(表示)・NC(非営利)・ND(改変禁止)・SA(継承) の意味を照合しよう！' },
+        { keys: ['産業財産', '特許', '意匠', '商標', '実用新案'], text: '産業財産権は「特許庁へ出願して登録」が必要！特許＝高度な発明(20年)、意匠＝デザイン(25年)、商標＝ロゴやブランド名(10年・更新可)で区別しよう！' },
+        { keys: ['個人情報', '要配慮', '匿名加工', 'プライバシー'], text: '病歴や信条などの「要配慮個人情報」は取得前に原則本人の同意が必要＆オプトアウト不可！誰か特定も復元もできない加工データは「匿名加工情報」だよ。' },
+        { keys: ['マルウェア', 'ソーシャル', 'フィッシング', '攻撃', 'SQLインジェクション', 'XSS'], text: 'ウイルス感染を疑ったら最優先の初動は「即ネットワーク遮断（LAN抜き・Wi-Fiオフ）」！人の油断や電話でパスワードを聞き出す手口はソーシャルエンジニアリングだよ。' },
+        { keys: ['二要素', '生体認証', 'FRR', 'FAR', '認証'], text: '二要素認証は「知識(パス)・所持(スマホ)・生体(指紋)」から異なる2種類を組み合わせること！本人拒否率(FRR)と他人受入率(FAR)はシーソー（トレードオフ）の関係だよ。' },
+        { keys: ['デザイン', 'ユニバーサル', 'UD', 'アクセシビリティ', '色彩', 'RGB', 'CMY'], text: 'デザイン4原則は「近接・整列・反復・対比」。色覚多様性への配慮は「色だけに頼らず形・文字・模様も併用」が鉄則！光(RGB)は混ぜると白、色料(CMY)は混ぜると黒になるよ。' },
+        { keys: ['ブレスト', 'KJ', '問題解決', 'PPDAC', 'オープンデータ'], text: 'ブレスト4原則は「批判厳禁・自由奔放・質より量・結合改善」。KJ法は付箋をグループ化して構造を整理するよ！PPDACは Problem→Plan→Data→Analysis→Conclusion の順！' },
+        { keys: ['ハフマン', '連長', 'ランレングス', '圧縮'], text: 'よく出る文字ほど短いビットを割り当てるのがハフマン符号（木を左=0、右=1でたどる）！同じ文字の連続を「文字＋回数」にするのがランレングス（連長）圧縮。圧縮率＝圧縮後÷圧縮前だよ。' },
+        { keys: ['音声', 'PCM', '標本化', '量子化', '動画', '画像', 'ラスタ', 'ベクタ'], text: 'データ量の黄金公式：音＝Hz×bit×ch×秒÷8(Byte)、画像＝横画素×縦画素×bit÷8(Byte)、動画＝1枚分×fps×秒！最後に「ビットかバイトか（÷8したか）」を必ず指差し確認！' },
+        { keys: ['UTF-8', 'ASCII', '文字コード', '文字化け'], text: 'ASCIIは7bit(128種)。文字化けは保存時と開く時の文字コード不一致が原因！UTF-8の3バイト文字は先頭パターンの固定ビットを除いた「x」の部分だけを並べて16進数に戻そう！' },
+        { keys: ['補数', '誤差', '丸め', '桁落ち', '情報落ち', '2進', '16進'], text: '2の補数は「全ビット反転して＋1」（最上位1なら負の数）！2進4桁＝16進1桁。近い数の引き算＝桁落ち、大きい数＋極小の数＝情報落ち、0.1の2進無限小数切り捨て＝丸め誤差だよ。' },
+        { keys: ['論理', '回路', 'ド・モルガン', 'AND', 'OR', 'NOT', 'CPU', 'クロック'], text: '論理回路は入力 (0,0)(0,1)(1,0)(1,1) を左から順にゲートへ通せば100%解ける！AND＝両方1だけ1、OR＝どっちか1なら1、NOT＝反転。ド・モルガンはバーを切るとANDとORが逆転！' },
+        { keys: ['サブネット', 'IPv4', 'IPv6', 'NAT', 'ルータ', 'ルーティング', 'DNS', 'HTTP', 'アクセスログ'], text: 'DNSはドメイン名⇔IP変換の電話帳！サブネットはIPとマスクを2進数でAND演算した部分が同じなら同一ネットワーク。NATはプライベートIPとグローバルIPの変換だよ。' },
+        { keys: ['パリティ', '誤り検出', '誤り訂正'], text: '偶数パリティは「1の個数が偶数になるように0か1を足す」ルール！水平垂直パリティでは「1の数が奇数になってしまった行」と「列」の交点1ビットが反転ミス箇所だよ！' },
+        { keys: ['公開鍵', '秘密鍵', '署名', 'ハイブリッド', '暗号', 'TLS', 'HTTPS', 'CA', 'ハッシュ'], text: '呪文で覚えよう：「暗号化＝受信者の公開鍵（復号は受信者の秘密鍵）」「デジタル署名＝送信者の秘密鍵で作成（検証は送信者の公開鍵）」！ハイブリッド暗号は鍵交換だけ公開鍵・本体は高速な共通鍵だよ。' },
+        { keys: ['正規化', '主キー', '外部キー', 'SQL', 'JOIN', 'GROUP BY', 'WHERE', '関係演算', '排他制御', 'トランザクション'], text: '主キーは重複・空欄NGのID、外部キーは別の表とつなぐ橋！SQLは FROM(表) → WHERE(行を絞る) → GROUP BY(グループ集計) → ORDER BY(並び替え) の順で読もう。同時更新の衝突防止が排他制御！' },
+        { keys: ['待ち行列', '窓口', 'シミュレーション', 'モデル', '補充', '稼働率'], text: '待ち行列は表を1行ずつ手で埋めよう！客の「処理開始時刻」は『到着時刻』と『前の客の終了時刻』の大きい方（すでに空いていれば即開始）。待ち時間＝開始時刻 − 到着時刻だよ！' },
+        { keys: ['リボ', '絶対参照', '表計算', 'オートフィル', '数式モデル'], text: '表計算でオートフィルしても動かしたくない行や列には絶対参照（＄マーク）を付けるよ！1ヶ月目・2ヶ月目は「残高×利率→利息→返済額→新残高」を1行ずつ電卓感覚で追えばOK！' },
+        { keys: ['モンテカルロ', '大数の法則', '確率的', '期待値'], text: 'モンテカルロ法は正方形にランダム点を打ち、四分円(x²+y²<=1)に入った割合×4で円周率πを近似！試行回数を増やすほど理論確率に近づくのが「大数の法則」だよ。' },
+        { keys: ['二分探索', '線形探索', '探索'], text: '二分探索は「昇順などに整列済み」が絶対条件！中央 mid = (left + right) ÷ 2 の商を調べ、探す値が大きければ left = mid + 1、小さければ right = mid - 1 で半分ずつ削るよ。' },
+        { keys: ['バブル', '選択', '挿入', 'ソート', '整列'], text: 'ソートは小さな配列（3〜5個）で実際に動かして確認！バブル＝隣同士を比べて交換、選択＝残り最小を探して先頭と交換、挿入＝整列済みの正しい位置に差し込むよ。' },
+        { keys: ['2次元配列', '配列', '関数', 'スコープ', 'break', 'DNCL', 'ループ', '繰返し', 'プログラム'], text: 'DNCLは「添字が0始まりか」「ループの最後が 要素数-1 か」「変数がどのタイミングで書き換わるか」を指差し確認！迷ったら右の「🔎 トレース表を開く」で変数の動きを1歩ずつ見てみよう！' },
+        { keys: ['移動平均', '残差', '外れ値', '相関', '因果', 'シンプソン', '交絡', '回帰', '決定係数', '散布図', '非線形'], text: '相関係数 r だけで因果関係を決めつけちゃダメ！散布図を見て「外れ値1点に引っ張られていないか」「U字型(非線形)じゃないか」「第3の要因(交絡因子)がないか」をチェックしよう！' },
+        { keys: ['仮説検定', '帰無仮説', 'p値', '有意水準', '第1種', '標準化', '偏差値', '箱ひげ', 'ヒストグラム', '二峰性', '帯グラフ', 'クロス集計', 'クレンジング', '尺度'], text: '箱ひげ図からは「平均値・度数・山の数(二峰性)」は読み取れない！帯グラフは「割合(%)」と「実数(母数×割合)」を混同しないこと！仮説検定は p値 < 有意水準 で帰無仮説を棄却だよ。' }
+    ];
+
     // ===== 内部状態 =====
     let cfg = null;
     const boostState = {
@@ -251,7 +279,15 @@
         returnBtnTimer: null,
         lastJumpedQId: null,
         drillKind: null,      // null | 'gacha' | 'revenge' | 'lucky_wrong'
-        lastDiag: null
+        lastDiag: null,
+        // 🐣 初心者並走ガイド状態
+        guideMode: false,
+        guideUsed: false,
+        guideSinglePref: false,
+        guideHintLevel: {},   // qId -> 0 | 1 | 2
+        guide5050Used: {},    // qId -> boolean
+        guideHintClicks: 0,
+        guide5050Clicks: 0
     };
 
     // ===== ユーティリティ =====
@@ -573,30 +609,92 @@
 
     function syncCheerExamBtn() {
         const btn = $('btn-cheer-toggle-exam');
-        if (!btn) return;
-        const store = loadStore();
-        const ch = CHARS[store.favChar] || CHARS.penguin;
-        btn.classList.toggle('off', !store.cheerEnabled);
-        btn.textContent = store.cheerEnabled ? `${ch.icon} 応援ON` : '🤫 集中OFF';
+        if (btn) {
+            const store = loadStore();
+            const ch = CHARS[store.favChar] || CHARS.penguin;
+            btn.classList.toggle('off', !store.cheerEnabled);
+            btn.textContent = store.cheerEnabled ? `${ch.icon} 応援ON` : '🤫 集中OFF';
+        }
+        syncGuideExamBtn();
+    }
+
+    function syncGuideExamBtn() {
+        const gBtn = $('btn-guide-toggle-exam');
+        if (gBtn) {
+            gBtn.classList.toggle('on', boostState.guideMode);
+            gBtn.textContent = boostState.guideMode ? '🐣 ガイドON' : '🐣 ガイドOFF';
+        }
+        const timerVal = $('timer-display');
+        if (timerVal && boostState.guideMode) {
+            timerVal.textContent = '∞ ガイド';
+        }
+    }
+
+    function applyGuideModeState(enabled, rerender = true) {
+        boostState.guideMode = Boolean(enabled);
+        if (boostState.guideMode) {
+            boostState.guideUsed = true;
+            if (cfg && cfg.state) {
+                cfg.state.timerPaused = true;
+            }
+        } else if (cfg && cfg.state && cfg.state.mode !== 'drill') {
+            cfg.state.timerPaused = false;
+        }
+        if (cfg && cfg.updateTimerUI) cfg.updateTimerUI();
+        syncGuideExamBtn();
+        if (rerender && cfg && cfg.rerenderQuestions) {
+            cfg.rerenderQuestions();
+        }
+    }
+
+    function startGuideFullExam() {
+        if (!cfg || !cfg.data || !cfg.startExam) return;
+        const secIds = cfg.volId === 'vol1'
+            ? ['sec1', 'sec2', (cfg.state && cfg.state.selectedSec3Id) || 'sec3', 'sec4']
+            : ['sec1', 'sec2', 'sec3', 'sec4'];
+        boostState.guideMode = true;
+        boostState.guideUsed = true;
+        cfg.startExam('full', secIds, cfg.data.meta.timeLimitSec);
+        applyGuideModeState(true, true);
+        const badge = $('exam-mode-badge');
+        if (badge) badge.textContent = '🐣 初心者並走ガイドモード（時間無制限・1問ずつ伴走）';
+        showCheer('custom', '初心者ガイドモード起動！焦らなくて大丈夫。①見る場所 → ②ヒント → ③50:50 の順に一緒に解こう！');
     }
 
     function mountExamCheerToggle() {
         const rightBar = document.querySelector('#screen-exam .exam-top-right');
-        if (!rightBar || $('btn-cheer-toggle-exam')) return;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'btn-cheer-toggle-exam';
-        btn.className = 'boost-cheer-toggle';
-        btn.title = '推しキャラ応援トーストのON/OFF切替';
-        btn.addEventListener('click', () => {
-            if (cfg && cfg.sound) cfg.sound.playClick();
-            const store = loadStore();
-            store.cheerEnabled = !store.cheerEnabled;
-            saveStore(store);
-            syncCheerExamBtn();
-            renderTitleHub();
-        });
-        rightBar.insertBefore(btn, rightBar.firstChild);
+        if (!rightBar) return;
+        if (!$('btn-guide-toggle-exam')) {
+            const gBtn = document.createElement('button');
+            gBtn.type = 'button';
+            gBtn.id = 'btn-guide-toggle-exam';
+            gBtn.className = 'boost-guide-toggle';
+            gBtn.title = '初心者並走ガイド（ヒント＆50:50＆即時解説）のON/OFF切替';
+            gBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                applyGuideModeState(!boostState.guideMode, true);
+                if (boostState.guideMode) {
+                    showCheer('custom', '初心者ガイドをONにしたよ！各問の①見る場所・②ヒント・③50:50を使って一緒に進めよう！');
+                }
+            });
+            rightBar.insertBefore(gBtn, rightBar.firstChild);
+        }
+        if (!$('btn-cheer-toggle-exam')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'btn-cheer-toggle-exam';
+            btn.className = 'boost-cheer-toggle';
+            btn.title = '推しキャラ応援トーストのON/OFF切替';
+            btn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                const store = loadStore();
+                store.cheerEnabled = !store.cheerEnabled;
+                saveStore(store);
+                syncCheerExamBtn();
+                renderTitleHub();
+            });
+            rightBar.insertBefore(btn, rightBar.firstChild);
+        }
         syncCheerExamBtn();
     }
 
@@ -699,6 +797,19 @@
 
         hub.innerHTML = `
             ${revengeHtml}
+            <div class="boost-guide-banner" id="boost-guide-launch-box">
+                <div class="boost-guide-info">
+                    <div class="boost-guide-title">🐣 基礎が不安・初めて解く人向け「初心者並走ガイドモード」</div>
+                    <div class="boost-guide-sub">時間無制限！推しキャラが「①見る場所ハイライト → ②解き方ヒント → ③50:50ハズレ消し → ④1問ずつ即解説」まで隣で伴走します。</div>
+                </div>
+                <div class="boost-guide-actions">
+                    <button type="button" id="btn-start-guide-full" class="boost-btn-guide-start">🐣 ガイド付きで一緒に解く（時間無制限）</button>
+                    <label class="boost-guide-single-chk" title="オンにすると下の大問別カードもガイド付きで開きます">
+                        <input type="checkbox" id="chk-guide-single" ${boostState.guideSinglePref ? 'checked' : ''}>
+                        <span>大問別もガイド付き</span>
+                    </label>
+                </div>
+            </div>
             <div class="boost-daily-row">
                 <div class="boost-mini-panel">
                     <div class="boost-panel-head">
@@ -725,6 +836,17 @@
 
         const revBtn = $('btn-start-revenge');
         if (revBtn) revBtn.addEventListener('click', startRevengeDrill);
+
+        const guideStartBtn = $('btn-start-guide-full');
+        if (guideStartBtn) guideStartBtn.addEventListener('click', startGuideFullExam);
+
+        const guideSingleChk = $('chk-guide-single');
+        if (guideSingleChk) {
+            guideSingleChk.addEventListener('change', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.guideSinglePref = Boolean(guideSingleChk.checked);
+            });
+        }
 
         const gachaBtn = $('btn-daily-gacha');
         if (gachaBtn) gachaBtn.addEventListener('click', startDailyGacha);
@@ -1008,8 +1130,68 @@
         }
     }
 
-    // ===== 機能1・2・4：設問カード装飾フック =====
-    function decorateQuestionCard({ card, head, flagBtn, promptEl, q, isGraded }) {
+    // ===== 🐣 初心者並走ガイド：ヒント生成＆ネタバレ自動マスク＆50:50 =====
+    function findUnitGuideHint(q) {
+        const hay = `${q.unit || ''} ${q.prompt || ''} ${q.explain || ''}`;
+        for (const item of GUIDE_UNIT_HINTS) {
+            if (item.keys.some((k) => hay.includes(k))) {
+                return item.text;
+            }
+        }
+        return '問題文の「正しいもの／誤っているもの」「単位」「条件の但し書き」に蛍光ペン🟡を引いて、1つずつ選択肢と照らし合わせてみよう！';
+    }
+
+    function buildSafeStep2Hint(q, sh) {
+        let raw = String(q.explain || '');
+        // 結論句以降を切り落として答えのネタバレを防ぐ
+        raw = raw.split(/(?:よって|したがって|以上より|このため|ゆえに|答えは|正解は)/)[0].trim();
+        // 先頭の「⓪〜⑤は〜」「①は〜」等の正解番号をマスク
+        raw = raw.replace(/[⓪①②③④⑤⑥⑦⑧⑨]/g, '（選択肢）');
+        // 正解選択肢テキストそのものが含まれる場合は [ ??? ] へ置換
+        if (sh && Array.isArray(sh.ansList) && Array.isArray(sh.opts)) {
+            sh.ansList.forEach((aIdx) => {
+                const ansTxt = String(sh.opts[aIdx] || '').trim();
+                if (ansTxt.length >= 2) {
+                    raw = raw.split(ansTxt).join(' [ ??? ] ');
+                }
+            });
+        }
+        // a・b正誤表現の直接ネタバレ防止
+        if (sh && sh.format === 'ab') {
+            raw = raw.replace(/a\s*[は：:]\s*[正誤]/g, 'aは[要確認]').replace(/b\s*[は：:]\s*[正誤]/g, 'bは[要確認]');
+        }
+        if (raw.length > 105) raw = raw.slice(0, 105) + '…';
+
+        let fmtTip = '';
+        if (sh && sh.format === 'ab') {
+            fmtTip = '（コツ：文 a と文 b を1つずつ○×判定すると一気に2択まで絞れるよ！）';
+        } else if (sh && sh.multi > 1) {
+            fmtTip = `（コツ：確実に違う選択肢を✂️で消していくと正解の${sh.multi}個が浮き上がるよ！）`;
+        }
+        return (raw.length >= 12 ? raw : '本文や図表の数値を1つずつ当てはめて、条件に合わない選択肢から消してみよう！') + (fmtTip ? ' ' + fmtTip : '');
+    }
+
+    function applyGuide5050(q, sh) {
+        if (!sh || !Array.isArray(sh.opts) || !Array.isArray(sh.ansList)) return;
+        const wrongIndices = [];
+        for (let i = 0; i < sh.opts.length; i++) {
+            if (!sh.ansList.includes(i)) wrongIndices.push(i);
+        }
+        const removeCnt = Math.max(1, Math.min(wrongIndices.length - 1, Math.ceil(wrongIndices.length / 2)));
+        // シャッフルして半分を消去法取り消し線へ
+        const shuffled = [...wrongIndices].sort(() => Math.random() - 0.5);
+        if (!boostState.eliminated[q.id]) boostState.eliminated[q.id] = new Set();
+        shuffled.slice(0, removeCnt).forEach((wIdx) => boostState.eliminated[q.id].add(wIdx));
+        if (!boostState.guide5050Used[q.id]) {
+            boostState.guide5050Used[q.id] = true;
+            boostState.guide5050Clicks += 1;
+        }
+        if (cfg && cfg.sound) cfg.sound.playClick();
+        if (cfg && cfg.rerenderQuestions) cfg.rerenderQuestions();
+    }
+
+    // ===== 機能1・2・4・🐣初心者ガイド：設問カード装飾フック =====
+    function decorateQuestionCard({ card, head, flagBtn, promptEl, q, sh, sec, isGraded, answered }) {
         // 機能2：自信度ボタン（◎ / △ / 🎲）を見直しボタンの横へコンパクト配置
         if (head && flagBtn) {
             const tools = document.createElement('div');
@@ -1051,10 +1233,94 @@
             head.appendChild(tools);
         }
 
-        // 機能4：本文・DNCL行・図表ジャンプボタン
+        // 機能4 ＆ 🐣 初心者並走ガイドパネル
         if (card && promptEl) {
             const refs = extractRefs(q);
-            if (refs.length > 0) {
+            if (boostState.guideMode && !isGraded) {
+                const store = loadStore();
+                const ch = CHARS[store.favChar] || CHARS.penguin;
+                const hLevel = boostState.guideHintLevel[q.id] || 0;
+                const used5050 = Boolean(boostState.guide5050Used[q.id]);
+                const panel = document.createElement('div');
+                panel.className = 'guide-panel';
+                panel.dataset.qid = q.id;
+
+                const baseLinkHtml = q.reviewApp
+                    ? `<a class="guide-base-link" href="${q.reviewApp.url}" target="_blank" rel="noopener noreferrer">📘 基礎アプリ：${escapeHtml(q.reviewApp.title)} ↗</a>`
+                    : '';
+
+                panel.innerHTML = `
+                    <div class="guide-panel-head">
+                        <span class="guide-char-label">🐣 ${ch.icon} ${escapeHtml(ch.name)}の3ステップ並走ガイド</span>
+                        ${baseLinkHtml}
+                    </div>
+                    <div class="guide-step-btns"></div>
+                `;
+                const btnRow = panel.querySelector('.guide-step-btns');
+
+                // STEP 1：見る場所ジャンプ
+                if (refs.length > 0) {
+                    const s1 = document.createElement('button');
+                    s1.type = 'button';
+                    s1.className = 'btn-guide-step cyan';
+                    s1.textContent = `① 📍 まず「${refs[0].label}」を見る`;
+                    s1.addEventListener('click', () => jumpToRef(refs[0], q));
+                    btnRow.appendChild(s1);
+                }
+
+                // STEP 2：段階ヒント（1/2 基本ルール → 2/2 この問の着眼点）
+                const s2 = document.createElement('button');
+                s2.type = 'button';
+                s2.className = 'btn-guide-step' + (hLevel > 0 ? ' active' : '');
+                s2.textContent = hLevel === 0
+                    ? '② 💡 解き方ヒント (1/2)'
+                    : (hLevel === 1 ? '② 💡 もう1歩ヒント (2/2)' : '② 💡 ヒント全開中 (2/2)');
+                s2.addEventListener('click', () => {
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    const cur = boostState.guideHintLevel[q.id] || 0;
+                    if (cur < 2) {
+                        boostState.guideHintLevel[q.id] = cur + 1;
+                        boostState.guideHintClicks += 1;
+                    }
+                    if (cfg && cfg.rerenderQuestions) cfg.rerenderQuestions();
+                });
+                btnRow.appendChild(s2);
+
+                // STEP 3：50:50 ハズレ消し
+                if (!answered) {
+                    const s3 = document.createElement('button');
+                    s3.type = 'button';
+                    s3.className = 'btn-guide-step pink' + (used5050 ? ' used' : '');
+                    s3.textContent = used5050 ? '③ ✅ ハズレ半分消去済' : '③ ✂️ 50:50 ハズレを消す';
+                    s3.disabled = used5050;
+                    s3.addEventListener('click', () => applyGuide5050(q, sh));
+                    btnRow.appendChild(s3);
+                }
+
+                // 第3問DNCLならトレース表直行ボタンも添える
+                if (sec && sec.id && sec.id.startsWith('sec3') && cfg && cfg.openTrace) {
+                    const sTr = document.createElement('button');
+                    sTr.type = 'button';
+                    sTr.className = 'btn-guide-step cyan';
+                    sTr.textContent = '🔎 トレース表で見る';
+                    sTr.addEventListener('click', () => cfg.openTrace());
+                    btnRow.appendChild(sTr);
+                }
+
+                // ヒント本文エリア
+                if (hLevel >= 1) {
+                    const hBox = document.createElement('div');
+                    hBox.className = 'guide-hint-box';
+                    let html = `<div><span class="guide-hint-tag">ヒント1・基本の型</span>${escapeHtml(findUnitGuideHint(q))}</div>`;
+                    if (hLevel >= 2) {
+                        html += `<div><span class="guide-hint-tag step2">ヒント2・この問の着眼点</span>${escapeHtml(buildSafeStep2Hint(q, sh))}</div>`;
+                    }
+                    hBox.innerHTML = html;
+                    panel.appendChild(hBox);
+                }
+
+                promptEl.insertAdjacentElement('afterend', panel);
+            } else if (refs.length > 0) {
                 const jumpBar = document.createElement('div');
                 jumpBar.className = 'q-jump-bar';
                 refs.forEach((ref) => {
@@ -1506,7 +1772,15 @@
             ? `🎯 あと <strong>+${bell.nextGoal.needPts}点（約${bell.nextGoal.needQs}問）</strong> で 2026年基準 <strong>上位 ${bell.nextGoal.pct}% ライン（${bell.nextGoal.reqScore}点）</strong> を突破！`
             : '👑 2026年本試験基準で <strong>全国トップ2%圏内（神領域）</strong> に到達しています！';
 
+        const guideResBannerHtml = boostState.guideUsed ? `
+            <div class="boost-guide-res-banner" id="boost-guide-res-banner">
+                🐣 <strong>初心者並走ガイド付きで完走お疲れさま！</strong>（ヒント活用：${boostState.guideHintClicks}回 ／ 50:50アシスト：${boostState.guide5050Clicks}回）<br>
+                まずは「どこを見て・どう考えるか」の型を掴むのが一番大事！次はガイドOFFの本番モードで自分の実力を試してみよう！（※Classroom提出用の「あいことば」はそのまま提出できます。上位バッジ★/👑は本番自力クリアで解放！）
+            </div>
+        ` : '';
+
         stack.innerHTML = `
+            ${guideResBannerHtml}
             <div class="boost-res-grid-2">
                 <!-- 機能6：MBTI風 受験スタイル診断 -->
                 <div class="boost-card hot" id="boost-mbti-card">
@@ -1642,9 +1916,32 @@
             boostState.lapSec = {};
             boostState.hlMap = {};
             boostState.cheerShown = {};
+            boostState.guideHintLevel = {};
+            boostState.guide5050Used = {};
+            boostState.guideHintClicks = 0;
+            boostState.guide5050Clicks = 0;
+            // 大問別起動時に「大問別もガイド付き」チェックがONなら自動ガイドON、それ以外はOFF初期化（ガイドフル起動時は直後にtrue化）
+            const autoSingleGuide = (mode === 'single' && boostState.guideSinglePref);
+            boostState.guideMode = autoSingleGuide;
+            boostState.guideUsed = autoSingleGuide;
             if (mode !== 'drill') boostState.drillKind = null;
             mountExamCheerToggle();
             syncCheerExamBtn();
+            if (autoSingleGuide) {
+                setTimeout(() => applyGuideModeState(true, true), 0);
+            }
+        },
+
+        isGuideMode() {
+            return Boolean(boostState.guideMode);
+        },
+
+        wasGuideUsed() {
+            return Boolean(boostState.guideUsed);
+        },
+
+        syncTimerLabel() {
+            syncGuideExamBtn();
         },
 
         onTick(currentSecId, timeLeftSec) {
