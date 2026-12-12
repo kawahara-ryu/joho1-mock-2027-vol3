@@ -1,7 +1,7 @@
 /**
- * 2027年 共通テスト「情報Ⅰ」予想模試3部作 共通ブーストエンジン (mock-boost.js)
+ * 2027年 共通テスト「情報Ⅰ」予想模試 共通ブーストエンジン (mock-boost.js)
  * ----------------------------------------------------------------------------
- * 全10機能（サーバー0円・個人情報ゼロ・同一オリジン localStorage 連携）:
+ * 全9機能（サーバー0円・個人情報ゼロ・ブラウザローカル完結）:
  *  1. 選択肢 消去法取り消し線 ＆ 本文 蛍光ペンマーカー
  *  2. 自信度ワンタップ (◎/△/🎲) ＆ まぐれ正解あぶり出しカルテ
  *  3. 大問別ラップタイム自動計測 ＆ 本番ペースメーカー診断
@@ -11,36 +11,11 @@
  *  7. 全国分布ベルカーブ現在地 ＆ あと◯点で上位◯%メーター
  *  8. 3分・今日の3問ガチャ ＆ 連続学習ストリーク🔥
  *  9. 試験中 推しキャラ見守り応援（＋ガチ勢向け集中OFFスイッチ）
- * 10. 3部作横断 成長グラフ ＆ コンプリート限定称号
  */
 (() => {
     'use strict';
 
     const STORAGE_KEY = 'joho1_mock2027_studio_v1';
-
-    const TRILOGY_META = [
-        {
-            id: 'vol1',
-            short: 'Vol.1',
-            name: '第1回 本命予想',
-            sub: '圧縮・DB・UTF-8・2次元配列',
-            url: 'https://kawahara-ryu.github.io/joho1-mock-2027/'
-        },
-        {
-            id: 'vol2',
-            short: 'Vol.2',
-            name: '第2回 未出題定番',
-            sub: '補数・サブネット・ソート・π',
-            url: 'https://kawahara-ryu.github.io/joho1-mock-2027-vol2/'
-        },
-        {
-            id: 'vol3',
-            short: 'Vol.3',
-            name: '第3回 長編DNCL',
-            sub: 'SQL・署名・76行DNCL・検定',
-            url: 'https://kawahara-ryu.github.io/joho1-mock-2027-vol3/'
-        }
-    ];
 
     const CHARS = {
         penguin: {
@@ -553,116 +528,6 @@
         return MBTI_TYPES['G-RISER'];
     }
 
-    // ===== 機能10：3部作横断成長グラフSVG ＆ 称号 =====
-    function buildGrowthSvg(history) {
-        const W = 680, H = 136;
-        const padL = 44, padR = 28, padT = 24, padB = 26;
-        const plotW = W - padL - padR;
-        const plotH = H - padT - padB;
-        const recent = (history || []).slice(-10);
-
-        const yToPx = (val) => padT + plotH - (Math.max(0, Math.min(100, val)) / 100) * plotH;
-        const avgY = yToPx(56.59);
-
-        if (recent.length === 0) {
-            return `
-                <svg class="boost-growth-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="成長グラフ（記録待ち）">
-                    <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="#38BDF8" stroke-width="1.3" stroke-dasharray="5,4"/>
-                    <text x="${W - padR - 4}" y="${(avgY - 5).toFixed(1)}" fill="#7DD3FC" font-size="11" text-anchor="end">2026平均 56.6点</text>
-                    <text x="${W / 2}" y="${H / 2 + 14}" fill="#94A3B8" font-size="13.5" font-weight="700" text-anchor="middle">初回採点すると、ここに3部作横断の成長折れ線グラフが刻まれます！</text>
-                </svg>
-            `;
-        }
-
-        const stepX = recent.length === 1 ? 0 : plotW / (recent.length - 1);
-        const coords = recent.map((h, i) => {
-            const cx = recent.length === 1 ? padL + plotW / 2 : padL + i * stepX;
-            const cy = yToPx(h.rate);
-            return { cx, cy, h };
-        });
-        const poly = coords.map((p) => `${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(' ');
-        const colorByVol = { vol1: '#FACC15', vol2: '#34D399', vol3: '#F472B6' };
-
-        return `
-            <svg class="boost-growth-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="予想模試3部作のスコア推移グラフ">
-                ${[0, 50, 100].map((v) => `
-                    <line x1="${padL}" y1="${yToPx(v).toFixed(1)}" x2="${W - padR}" y2="${yToPx(v).toFixed(1)}" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>
-                    <text x="${padL - 8}" y="${(yToPx(v) + 4).toFixed(1)}" fill="#94A3B8" font-size="11" text-anchor="end" font-family="JetBrains Mono, monospace">${v}</text>
-                `).join('')}
-                <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="#38BDF8" stroke-width="1.3" stroke-dasharray="5,4"/>
-                <text x="${W - padR}" y="${(avgY - 5).toFixed(1)}" fill="#7DD3FC" font-size="10.5" text-anchor="end">26平均 56.6</text>
-                ${coords.length > 1 ? `<polyline points="${poly}" fill="none" stroke="#FACC15" stroke-width="2.6"/>` : ''}
-                ${coords.map((p) => `
-                    <circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="5" fill="${colorByVol[p.h.volId] || '#FACC15'}" stroke="#070C1D" stroke-width="1.8"/>
-                    <text x="${p.cx.toFixed(1)}" y="${Math.max(14, p.cy - 9).toFixed(1)}" fill="#FEF08A" font-size="11" font-weight="900" text-anchor="middle">${p.h.rate}%</text>
-                    <text x="${p.cx.toFixed(1)}" y="${H - 7}" fill="#CBD5E1" font-size="10.5" font-weight="800" text-anchor="middle">${escapeHtml(p.h.volShort || '')}</text>
-                `).join('')}
-            </svg>
-        `;
-    }
-
-    function computeTrophies(store) {
-        const b = store.bestByVol || {};
-        const playedVols = ['vol1', 'vol2', 'vol3'].filter((v) => b[v] && typeof b[v].rate === 'number');
-        const allPlayed = playedVols.length === 3;
-        const all70 = allPlayed && playedVols.every((v) => b[v].rate >= 70);
-        const all85 = allPlayed && playedVols.every((v) => b[v].rate >= 85);
-        return [
-            { icon: '🥉', label: '模試チャレンジャー（1回受験）', earned: store.history.length >= 1 },
-            { icon: '🥈', label: '3部作踏破（Vol.1〜3完走）', earned: allPlayed },
-            { icon: '🥇', label: '情報Ⅰマスター（全3回70%↑）', earned: all70 },
-            { icon: '👑', label: '2027伝説の覇王（全3回85%↑）', earned: all85 }
-        ];
-    }
-
-    function renderTrilogyHtml(store) {
-        const curVolId = cfg ? cfg.volId : 'vol1';
-        const trophies = computeTrophies(store);
-        const cardsHtml = TRILOGY_META.map((m) => {
-            const best = store.bestByVol[m.id];
-            const isCur = m.id === curVolId;
-            const scoreTxt = best ? `最高 ${best.rate}% (RANK ${best.rank})` : '未挑戦';
-            if (isCur) {
-                return `
-                    <div class="boost-vol-card current">
-                        <div class="boost-vol-top">
-                            <span>${m.short}</span>
-                            <span class="boost-vol-cur-tag">▶ 現在プレイ中</span>
-                        </div>
-                        <div class="boost-vol-name">${m.name}</div>
-                        <div class="boost-vol-score">${scoreTxt}</div>
-                        <div class="boost-vol-link">${m.sub}</div>
-                    </div>
-                `;
-            }
-            return `
-                <a class="boost-vol-card" href="${m.url}" target="_blank" rel="noopener noreferrer">
-                    <div class="boost-vol-top">
-                        <span>${m.short}</span>
-                        <span>↗ 開く</span>
-                    </div>
-                    <div class="boost-vol-name">${m.name}</div>
-                    <div class="boost-vol-score">${scoreTxt}</div>
-                    <div class="boost-vol-link">${m.sub}</div>
-                </a>
-            `;
-        }).join('');
-
-        return `
-            <div class="boost-trilogy-box">
-                <div class="boost-panel-head">
-                    <span class="boost-panel-title">📊 予想模試3部作 横断ダッシュボード ＆ 成長グラフ（自動記録・サーバー0円）</span>
-                    <span class="boost-streak-pill">累計受験 ${store.history.length}回</span>
-                </div>
-                <div class="boost-trilogy-grid">${cardsHtml}</div>
-                <div class="boost-growth-svg-wrap">${buildGrowthSvg(store.history)}</div>
-                <div class="boost-badge-strip">
-                    ${trophies.map((t) => `<span class="boost-trophy-chip ${t.earned ? 'earned' : ''}">${t.icon} ${t.label}${t.earned ? ' ✓' : ''}</span>`).join('')}
-                </div>
-            </div>
-        `;
-    }
-
     // ===== 機能9：推しキャラ応援トースト =====
     function ensureCheerToast() {
         let el = $('boost-cheer-toast');
@@ -856,7 +721,6 @@
                     <p class="boost-gacha-note">10問ごとの節目に右下で脱力応援（クリック邪魔ゼロ）。本番同様に静かにしたい時はOFFへ！</p>
                 </div>
             </div>
-            ${renderTrilogyHtml(store)}
         `;
 
         const revBtn = $('btn-start-revenge');
@@ -1437,7 +1301,7 @@
             ctx.fillText(`🔥 連続学習 ${store.streak.count}日 ／ 累計受験 ${store.history.length}回`, W / 2, H - 86);
             ctx.fillStyle = '#FFFFFF';
             ctx.font = '900 18px "M PLUS Rounded 1c", sans-serif';
-            ctx.fillText('高校「情報Ⅰ」2027 共通テスト予想模試 3部作スタジオ', W / 2, H - 58);
+            ctx.fillText('高校「情報Ⅰ」2027 共通テスト予想模試', W / 2, H - 58);
             ctx.textAlign = 'left';
         };
 
@@ -1718,9 +1582,6 @@
                 </div>
                 ${luckyDetailHtml}
             </div>
-
-            <!-- 機能10：3部作横断 成長グラフ＆称号 -->
-            ${renderTrilogyHtml(store)}
         `;
 
         const mbtiInlineBtn = $('btn-open-mbti-inline');

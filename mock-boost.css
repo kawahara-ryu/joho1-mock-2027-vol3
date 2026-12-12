@@ -1,8 +1,8 @@
 /* ============================================================================
-   2027年 共通テスト「情報Ⅰ」予想模試3部作 共通ブーストUI (mock-boost.css)
-   全10機能：消去法・蛍光ペン / 自信度＆まぐれ正解 / ラップタイム / ジャンプ発光
+   2027年 共通テスト「情報Ⅰ」予想模試 共通ブーストUI (mock-boost.css)
+   全9機能：消去法・蛍光ペン / 自信度＆まぐれ正解 / ラップタイム / ジャンプ発光
    やらかし病名＆忘却曲線リベンジ / MBTI風8タイプ＆9:16診断カード / 全国ベルカーブ
-   3分3問ガチャ＆連続ストリーク / 推しキャラ応援 / 3部作横断成長グラフ＆称号
+   3分3問ガチャ＆連続ストリーク / 推しキャラ応援
    ============================================================================ */
 
 *, *::before, *::after {
@@ -193,116 +193,6 @@
     background: rgba(100, 116, 139, 0.22);
     border-color: rgba(148, 163, 184, 0.45);
     color: #94A3B8;
-}
-
-/* 3部作横断ダッシュボード */
-.boost-trilogy-box {
-    background: rgba(11, 18, 40, 0.92);
-    border: 1.5px solid rgba(56, 189, 248, 0.34);
-    border-radius: 12px;
-    padding: 11px 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.boost-trilogy-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.boost-vol-card {
-    background: rgba(19, 30, 62, 0.9);
-    border: 1.5px solid rgba(148, 163, 184, 0.28);
-    border-radius: 10px;
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    text-decoration: none;
-    color: inherit;
-    min-width: 0;
-}
-
-.boost-vol-card.current {
-    border-color: #FACC15;
-    background: rgba(250, 204, 21, 0.08);
-}
-
-.boost-vol-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 4px;
-    font-size: 0.72rem;
-    font-weight: 900;
-    color: #38BDF8;
-}
-
-.boost-vol-cur-tag {
-    background: #FACC15;
-    color: #070C1D;
-    border-radius: 999px;
-    padding: 1px 6px;
-    font-size: 0.66rem;
-    font-weight: 900;
-}
-
-.boost-vol-name {
-    font-size: 0.78rem;
-    font-weight: 900;
-    color: #F1F5F9;
-}
-
-.boost-vol-score {
-    font-family: "JetBrains Mono", monospace;
-    font-size: 0.82rem;
-    font-weight: 800;
-    color: #FEF08A;
-}
-
-.boost-vol-link {
-    font-size: 0.7rem;
-    color: #7DD3FC;
-    font-weight: 800;
-}
-
-.boost-badge-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.boost-trophy-chip {
-    font-size: 0.72rem;
-    font-weight: 800;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(30, 41, 59, 0.8);
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    color: #94A3B8;
-}
-
-.boost-trophy-chip.earned {
-    background: rgba(250, 204, 21, 0.2);
-    border-color: #FACC15;
-    color: #FEF08A;
-}
-
-.boost-growth-svg-wrap {
-    width: 100%;
-    overflow-x: auto;
-}
-
-.boost-growth-svg {
-    width: 100%;
-    max-height: 175px;
-    height: auto;
-    display: block;
-    background: rgba(7, 12, 29, 0.7);
-    border-radius: 9px;
-    border: 1px solid rgba(56, 189, 248, 0.22);
 }
 
 /* ===== 機能1：左ペイン蛍光ペンバー＆ハイライト ===== */
@@ -938,8 +828,7 @@
 /* レスポンシブ（スマホ 390px 横はみ出し 0px 保証） */
 @media (max-width: 820px) {
     .boost-daily-row,
-    .boost-res-grid-2,
-    .boost-trilogy-grid {
+    .boost-res-grid-2 {
         grid-template-columns: 1fr;
     }
 
