@@ -1947,6 +1947,153 @@
         }
     }
 
+    // ===== 💾 別PC・スマホ引き継ぎ（予想模試3部作 共通セーブ） =====
+    let mockTransfer = null;
+    const CHAR_KEYS = ['penguin', 'banana', 'shiba', 'hamster', 'nasu', 'takoyaki'];
+
+    function packMockStoreCompact(st) {
+        const charIdx = Math.max(0, CHAR_KEYS.indexOf(st.favChar || 'penguin'));
+        const hist = (Array.isArray(st.history) ? st.history : []).slice(-6).map(h => [
+            h.volId || 'vol1',
+            Number(h.score) || 0,
+            Number(h.maxScore) || 100,
+            Number(h.rate) || 0,
+            String(h.date || '').replace(/-/g, ''),
+            h.mbti || 'G-RISER'
+        ]);
+        const wbEntries = Object.entries(st.wrongBank || {})
+            .sort((a, b) => (Number(b[1] && b[1].lastWrongAt) || 0) - (Number(a[1] && a[1].lastWrongAt) || 0))
+            .slice(0, 14)
+            .map(([k, v]) => [k, Number(v && v.count) || 1, (v && v.volId) || 'vol1', (v && v.qId) || k]);
+        const compact = {
+            f: charIdx,
+            c: st.cheerEnabled ? 1 : 0,
+            s: [
+                Number(st.streak && st.streak.count) || 0,
+                String((st.streak && st.streak.lastDate) || '').replace(/-/g, ''),
+                Number(st.streak && st.streak.best) || 0
+            ],
+            b: st.bestByVol || {},
+            h: hist,
+            w: wbEntries
+        };
+        return window.LegoTransfer.utf8Bytes(JSON.stringify(compact));
+    }
+
+    function unpackMockStoreCompact(bytes) {
+        const obj = JSON.parse(window.LegoTransfer.utf8Decode(bytes));
+        const fmtDate = (d) => (d && d.length === 8) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : '';
+        const history = Array.isArray(obj.h) ? obj.h.map(h => ({
+            volId: h[0] || 'vol1',
+            score: Number(h[1]) || 0,
+            maxScore: Number(h[2]) || 100,
+            rate: Number(h[3]) || 0,
+            date: fmtDate(h[4]),
+            mbti: h[5] || 'G-RISER'
+        })) : [];
+        const wrongBank = {};
+        (Array.isArray(obj.w) ? obj.w : []).forEach(w => {
+            wrongBank[w[0]] = {
+                count: Number(w[1]) || 1,
+                volId: w[2] || 'vol1',
+                qId: w[3] || w[0],
+                lastWrongAt: Date.now()
+            };
+        });
+        return {
+            version: 1,
+            favChar: CHAR_KEYS[obj.f] || 'penguin',
+            cheerEnabled: Boolean(obj.c),
+            streak: {
+                count: Number(obj.s && obj.s[0]) || 0,
+                lastDate: fmtDate(obj.s && obj.s[1]),
+                best: Number(obj.s && obj.s[2]) || 0
+            },
+            bestByVol: obj.b && typeof obj.b === 'object' ? obj.b : {},
+            history,
+            wrongBank
+        };
+    }
+
+    function initMockTransfer() {
+        if (typeof window.LegoTransfer === 'undefined') return;
+        const hdr = document.querySelector('.header-actions');
+        if (hdr && !document.getElementById('btn-mock-transfer')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'btn-mock-transfer';
+            btn.className = 'btn-tool';
+            btn.style.borderColor = '#38BDF8';
+            btn.style.color = '#BAE6FD';
+            btn.textContent = '💾 引き継ぎ';
+            btn.addEventListener('click', () => mockTransfer && mockTransfer.open());
+            hdr.insertBefore(btn, hdr.firstChild);
+        }
+        mockTransfer = window.LegoTransfer.create({
+            appTag: 'M',
+            sound: cfg && cfg.sound,
+            getCurrentSummary() {
+                const st = loadStore();
+                const vols = Object.keys(st.bestByVol || {}).length;
+                const rev = Object.keys(st.wrongBank || {}).length;
+                return `連続学習 <strong>${st.streak.count || 0}日🔥</strong> ｜ 記録済み模試 <strong>${vols}回分</strong> ｜ リベンジ対象 <strong>${rev}問</strong>`;
+            },
+            exportBytes() {
+                return packMockStoreCompact(loadStore());
+            },
+            describePayload(bytes) {
+                const inc = unpackMockStoreCompact(bytes);
+                const bestStr = Object.entries(inc.bestByVol || {}).map(([k, v]) => `${k}: ${v}点`).join(' / ') || '記録なし';
+                return `🔥 連続ストリーク：<strong>${inc.streak.count}日（最長 ${inc.streak.best}日）</strong><br>📊 模試ベスト：<strong>${escapeHtml(bestStr)}</strong> ／ リベンジ対象 <strong>${Object.keys(inc.wrongBank || {}).length}問</strong>`;
+            },
+            importBytes(bytes, mode) {
+                const inc = unpackMockStoreCompact(bytes);
+                if (mode === 'overwrite') {
+                    saveStore(inc);
+                    return `（ストリーク ${inc.streak.count}日・履歴 ${inc.history.length}件）`;
+                }
+                const cur = loadStore();
+                const mergedBest = Object.assign({}, cur.bestByVol || {});
+                Object.entries(inc.bestByVol || {}).forEach(([k, v]) => {
+                    mergedBest[k] = Math.max(Number(mergedBest[k]) || 0, Number(v) || 0);
+                });
+                const mergedWb = Object.assign({}, cur.wrongBank || {});
+                Object.entries(inc.wrongBank || {}).forEach(([k, v]) => {
+                    if (!mergedWb[k]) mergedWb[k] = v;
+                    else mergedWb[k].count = Math.max(Number(mergedWb[k].count) || 1, Number(v.count) || 1);
+                });
+                const mergedStreak = {
+                    count: (inc.streak.lastDate || '') >= (cur.streak.lastDate || '')
+                        ? Math.max(inc.streak.count || 0, cur.streak.count || 0)
+                        : (cur.streak.count || 0),
+                    lastDate: (inc.streak.lastDate || '') >= (cur.streak.lastDate || '') ? inc.streak.lastDate : cur.streak.lastDate,
+                    best: Math.max(cur.streak.best || 0, inc.streak.best || 0)
+                };
+                const seenH = new Set();
+                const mergedHist = [...(cur.history || []), ...(inc.history || [])].filter(h => {
+                    const key = `${h.volId}_${h.date}_${h.score}_${h.maxScore}`;
+                    if (seenH.has(key)) return false;
+                    seenH.add(key);
+                    return true;
+                }).slice(-12);
+                saveStore({
+                    version: 1,
+                    favChar: inc.favChar || cur.favChar || 'penguin',
+                    cheerEnabled: cur.cheerEnabled,
+                    streak: mergedStreak,
+                    bestByVol: mergedBest,
+                    history: mergedHist,
+                    wrongBank: mergedWb
+                });
+                return `（ストリーク ${mergedStreak.count}日・ベスト ${Object.keys(mergedBest).length}回分を合体！）`;
+            },
+            onAfterImport() {
+                renderTitleHub();
+                syncCheerExamBtn();
+            }
+        });
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -1954,6 +2101,7 @@
             ensureCheerToast();
             mountExamCheerToggle();
             renderTitleHub();
+            initMockTransfer();
         },
 
         onShowTitle() {
