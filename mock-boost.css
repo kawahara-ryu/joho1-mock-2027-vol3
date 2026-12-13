@@ -457,31 +457,74 @@
     gap: 5px;
 }
 
-/* ===== 機能9：推しキャラ見守り応援トースト（非干渉 pointer-events: none） ===== */
+/* ===== 機能9：スターフォックス風 顔グラ無線通信ウィンドウ（左下固定・電卓非干渉） ===== */
 .boost-cheer-toast {
     position: fixed;
-    right: 16px;
-    bottom: 18px;
+    left: 16px;
+    bottom: 16px;
     z-index: 340;
-    max-width: 320px;
-    background: rgba(15, 23, 47, 0.96);
-    border: 2px solid #FACC15;
-    border-radius: 14px;
-    padding: 10px 13px;
+    min-width: 260px;
+    max-width: 340px;
+    background:
+        repeating-linear-gradient(0deg, rgba(16, 185, 129, 0.08) 0px, rgba(16, 185, 129, 0.08) 1px, transparent 1px, transparent 3px),
+        rgba(6, 22, 18, 0.96);
+    border: 2px solid #10B981;
+    border-radius: 12px;
+    padding: 14px 12px 10px;
     display: flex;
     align-items: flex-start;
-    gap: 9px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    gap: 10px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62), 0 0 16px rgba(16, 185, 129, 0.35);
     pointer-events: none;
+    font-family: "M PLUS Rounded 1c", sans-serif;
     opacity: 0;
     transform: translateY(14px);
     transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.boost-cheer-toast::before {
+    content: "📡 INCOMING TRANSMISSION // 無線通信";
+    position: absolute;
+    top: -11px;
+    left: 10px;
+    background: #064E3B;
+    border: 1px solid #34D399;
+    color: #6EE7B7;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.62rem;
+    font-weight: 900;
+    padding: 1px 7px;
+    border-radius: 999px;
 }
 
 .boost-cheer-toast.show {
     opacity: 1;
     transform: translateY(0);
 }
+
+/* ===== F-ZERO風 LAP＆スピードメーター計器バー ===== */
+.fzero-hud-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 11px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #071226, #0E1F3F, #071226);
+    border: 1.5px solid #38BDF8;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.76rem;
+    color: #E0F2FE;
+}
+.fz-cell { display: inline-flex; align-items: center; gap: 5px; font-weight: 900; }
+.fz-lap { color: #FACC15; }
+.fz-speed { color: #38BDF8; }
+.fz-speed.boost { color: #FB7185; text-shadow: 0 0 8px rgba(251, 113, 133, 0.75); }
+.fz-power-wrap { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 120px; max-width: 190px; }
+.fz-power-track { flex: 1; height: 8px; border-radius: 999px; background: #1E293B; border: 1px solid #334155; overflow: hidden; }
+.fz-power-fill { height: 100%; background: linear-gradient(90deg, #10B981, #38BDF8, #FACC15); transition: width 0.25s ease; }
 
 .boost-cheer-ico {
     font-size: 1.7rem;

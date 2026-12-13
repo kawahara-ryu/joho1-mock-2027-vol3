@@ -925,7 +925,24 @@
             pre.dataset.wrapped = '1';
         });
 
-        // 2. 蛍光ペンツールバーを #passage-content 先頭に挿入
+        // 2. F-ZERO風 LAP＆スピードメーター計器バー ＆ 蛍光ペンツールバーを #passage-content 先頭に挿入
+        let fzBar = content.querySelector('.fzero-hud-bar');
+        if (!fzBar) {
+            fzBar = document.createElement('div');
+            fzBar.className = 'fzero-hud-bar';
+            fzBar.innerHTML = `
+                <span class="fz-cell fz-lap" id="fz-lap-val">🏎️ LAP 1/4</span>
+                <span class="fz-cell fz-speed" id="fz-speed-val">420 km/h</span>
+                <span class="fz-power-wrap">
+                    <span style="font-size:0.66rem; color:#93C5FD;">POWER</span>
+                    <span class="fz-power-track"><span class="fz-power-fill" id="fz-power-fill" style="width:0%;"></span></span>
+                    <span id="fz-pct-val" style="font-size:0.68rem; color:#FDE047;">0%</span>
+                </span>
+            `;
+            content.insertBefore(fzBar, content.firstChild);
+        }
+        updateFzeroHud(secId);
+
         let toolbar = content.querySelector('.passage-toolbar');
         if (!toolbar) {
             toolbar = document.createElement('div');
@@ -939,7 +956,7 @@
                     <span id="hl-count-pill" class="hl-count-pill">マーク 0箇所</span>
                 </div>
             `;
-            content.insertBefore(toolbar, content.firstChild);
+            content.insertBefore(toolbar, fzBar.nextSibling);
         }
 
         // 3. マーク可能要素にインデックスを振り、保持中のハイライトを復元
@@ -1896,6 +1913,40 @@
         return `<span class="detail-conf-tag">${map[c]}</span>`;
     }
 
+    // ===== F-ZERO風 LAP＆スピードメーター更新 =====
+    function updateFzeroHud(secId) {
+        if (!cfg) return;
+        const lapEl = $('fz-lap-val');
+        const spdEl = $('fz-speed-val');
+        const fillEl = $('fz-power-fill');
+        const pctEl = $('fz-pct-val');
+        if (!lapEl && !spdEl) return;
+
+        const secOrder = ['sec1', 'sec2', 'sec3', 'sec3b', 'sec4'];
+        const curSec = secId || (cfg.state && cfg.state.currentSecId) || 'sec1';
+        const lapNum = curSec === 'sec1' ? 1 : curSec === 'sec2' ? 2 : (curSec === 'sec3' || curSec === 'sec3b') ? 3 : 4;
+        if (lapEl) lapEl.textContent = `🏎️ LAP ${lapNum}/4`;
+
+        let done = 0;
+        let total = 1;
+        if (cfg.getAllActiveQuestions && cfg.isQuestionAnswered) {
+            const list = cfg.getAllActiveQuestions();
+            total = Math.max(1, list.length);
+            list.forEach(({ q }) => { if (cfg.isQuestionAnswered(q)) done++; });
+        }
+        const pct = Math.round((done / total) * 100);
+        if (fillEl) fillEl.style.width = `${pct}%`;
+        if (pctEl) pctEl.textContent = `${pct}%`;
+
+        const totalSec = Object.values(boostState.lapSec || {}).reduce((a, b) => a + b, 0);
+        const qPerMin = totalSec > 15 ? (done / (totalSec / 60)) : (done * 0.8);
+        const kmh = Math.min(999, Math.max(240, Math.round(320 + qPerMin * 260)));
+        if (spdEl) {
+            spdEl.textContent = kmh >= 680 ? `🔥 BOOST ${kmh} km/h` : `⚡ ${kmh} km/h`;
+            spdEl.classList.toggle('boost', kmh >= 680);
+        }
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -1947,6 +1998,7 @@
         onTick(currentSecId, timeLeftSec) {
             if (!currentSecId) return;
             boostState.lapSec[currentSecId] = (boostState.lapSec[currentSecId] || 0) + 1;
+            updateFzeroHud(currentSecId);
             if (cfg && cfg.state && cfg.state.mode === 'full' && timeLeftSec === 600 && !boostState.cheerShown.time10) {
                 boostState.cheerShown.time10 = true;
                 showCheer('time10');
@@ -1981,6 +2033,7 @@
                     showCheer(m);
                 }
             });
+            updateFzeroHud();
         },
 
         onSectionGraded() {
