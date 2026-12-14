@@ -104,6 +104,111 @@
         }
     };
 
+    // ===== つみべん16×16 2コマドット絵レンダラー =====
+    const MOCK_PX_PAL = {
+        K: '#0D0E12', W: '#FFFFFF', A: '#FACC15', O: '#FB923C',
+        R: '#EF4444', P: '#EC4899', C: '#06B6D4', V: '#7C3AED'
+    };
+
+    const MOCK_PX_SPRITES = {
+        penguin: [
+            ['....KKKKKKKK....', '...KKKKKKKKKK...', '..KKKKWWWWKKKK..', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', '.KKKKKAAAAKKKKK.', '.KKKWWWWWWWWKKK.', 'KK.KWWCCCCWWK.KK', 'KK.KWWCCCCWWK.KK', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '....KK....KK....', '...AAA....AAA...', '................', '................'],
+            ['.............C..', '....KKKKKKKK....', '...KKKKKKKKKK...', '..KKKKWWWWKKKK..', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', '.KKKKKAAAAKKKKK.', 'KK.KWWCCCCWWK.KK', '...KWWCCCCWWK...', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '...AAA....AAA...', '................', '................', '................']
+        ],
+        ult_penguin: [
+            ['....A..AA..A....', '....AAAAAAAA....', '...KKKKKKKKKK...', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', '.KKKKKAAAAKKKKK.', 'CC.KWWCCCCWWK.CC', 'C..KWWCAAAWWK..C', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '...KKKK..KKKK...', '..AAAA....AAAA..', '................', '................', '................'],
+            ['...A..AAAA..A...', '....AAAAAAAA....', '...KKKKKKKKKK...', '..KWWWWKKWWWWK..', '.KWKWWKWWKWWKWK.', '.KKWWWWAAWWWWKK.', 'CC.KKKAAAAKKK.CC', 'C..KWWCCCCWWK..C', '...KWWCAAAWWK...', '...KWWCCCCWWK...', '...KWWWWWWWWK...', '..AAAA....AAAA..', '................', '................', '................', '................']
+        ],
+        banana: [
+            ['......KKKK......', '.....KAAAAK.....', '....KPPPPPPK....', '....KAAAAAAK....', '....KWWAAWWK....', '....KWKAAKWK....', '....KAAAAAAK....', '....KAAKKAAK....', '..KKKAAAAAAKKK..', '.KAAKAAAAAAKAAK.', '.KAA.KAAAAK.AAK.', '.....KAAAAK.....', '.....KAAKAK.....', '.....KK..KK.....', '................', '................'],
+            ['................', '......KKKK......', '.....KAAAAK.....', '....KPPPPPPK....', '....KAAAAAAK....', '....KWWAAWWK....', '....KWKAAKWK....', '....KAAAAAAK....', '.KKKKAAKKAAKKKK.', 'KAAAKAAAAAAKAAAK', '.....KAAAAK.....', '.....KAAAAK.....', '....KK....KK....', '................', '................', '................']
+        ],
+        shiba: [
+            ['..KK........KK..', '.KAAK......KAAK.', '.KAAKKKKKKKKAAK.', '.KAAAAAAAAAAAAK.', 'KAAWWAAAAAAWWAAK', 'KAAWKAAAAAAKWAAK', 'KAAAAWWKKWWAAAAK', 'KAAAAWWWWWWAAAAK', '.KPPKKKKKKKKPPK.', '..KAAWWWWWWAAK..', '..KAAAAAAAAAAK..', '..KAAK....KAAK..', '..KKK......KKK..', '................', '................', '................'],
+            ['................', '..KK........KK..', '.KAAK......KAAK.', '.KAAKKKKKKKKAAK.', '.KAAAAAAAAAAAAK.', 'KAAWWAAAAAAWWAAK', 'KAAWKAAAAAAKWAAK', 'KAAAAWWKKWWAAAAK', 'KAAAAWWWWWWAAAAK', '.KPPKKKKKKKKPPK.', '..KAAWWWWWWAAK..', '.KAAK......KAAK.', '.KKK........KKK.', '................', '................', '................']
+        ],
+        hamster: [
+            ['..KK........KK..', '.KAAK......KAAK.', '.KWWWWWWWWWWWWK.', '.KWWWWWPPWWWWWK.', 'KAAAAAAAAAAAAAAK', 'KAAWWAAAAAAWWAAK', 'KAAWKAAAAAAKWAAK', 'KPPAAAAAAAAAAAPK', 'KPPAAAAWWAAAAPPK', '.KAAAAAWWAAAAAK.', '..KAAAAAAAAAAK..', '..KAAK....KAAK..', '..KKK......KKK..', '................', '................', '................'],
+            ['................', '..KK........KK..', '.KAAK......KAAK.', '.KWWWWWWWWWWWWK.', '.KWWWWWPPWWWWWK.', 'KAAAAAAAAAAAAAAK', 'KAAWWAAAAAAWWAAK', 'KAAWKAAAAAAKWAAK', 'KPPAAAAWWAAAAPPK', 'KPPAAAAWWAAAAPPK', '..KAAAAAAAAAAK..', '.KAAK......KAAK.', '.KKK........KKK.', '................', '................', '................']
+        ],
+        nasu: [
+            ['......CCCC......', '.....CCCCCC.....', '....KKKKKKKK....', '...KPPPPPPPPK...', '..KPPPPPPPPPPK..', '..KPPWWPPWWPPK..', '..KPPWKPPKWPPK..', '..KPPPPPPPPPPK..', '..KPPPPKKPPPPK..', '..KPPPPPPPPPPK..', '...KPPPPPPPPK...', '....KKK..KKK....', '....KK....KK....', '................', '................', '................'],
+            ['.....CCCCCC.....', '....KKKKKKKK....', '...KPPPPPPPPK...', '..KPPPPPPPPPPK..', '..KPPWWPPWWPPK..', '..KPPWKPPKWPPK..', '..KPPPPPPPPPPK..', '..KPPPPKKPPPPK..', '..KPPPPPPPPPPK..', '...KPPPPPPPPK...', '....KKK..KKK....', '....KK....KK....', '................', '................', '................', '................']
+        ],
+        takoyaki: [
+            ['...........AA...', '..........AA....', '....KKKKKKKK....', '...KPPPPPPPPK...', '..KPPPPPPPPPPK..', '.KPPPPPPPPPPPPK.', '.KAAWWAAAAWWAAK.', '.KAAWKAAAAKWAAK.', '.KAAAAAAAAAAAAK.', '.KAAAAAKKAAAAAK.', '..KAAAAAAAAAAK..', '...KAAAAAAAAK...', '....KKKKKKKK....', '................', '................', '................'],
+            ['............AA..', '...........AA...', '....KKKKKKKK....', '...KPPPPPPPPK...', '..KPPPPPPPPPPK..', '.KPPPPPPPPPPPPK.', '.KAAWWAAAAWWAAK.', '.KAAWKAAAAKWAAK.', '.KAAAAAAAAAAAAK.', '.KAAAAAKKAAAAAK.', '..KAAAAAAAAAAK..', '...KAAAAAAAAK...', '....KKKKKKKK....', '................', '................', '................']
+        ],
+        broccoli: [
+            ['....KKKKKKKK....', '..KKCCCCCCCCKK..', '.KCCCCCCCCCCCCK.', '.KCCKCCCCCCKCCK.', '.KCCCCCCCCCCCCK.', '..KKCCCCCCCCKK..', '....KWWAAWWK....', '....KWKAAKWK....', '....KAAAAAAK....', '....KAAKKAAK....', '....KAAAAAAK....', '.....KK..KK.....', '....KK....KK....', '................', '................', '................'],
+            ['..KKCCCCCCCCKK..', '.KCCCCCCCCCCCCK.', '.KCCKCCCCCCKCCK.', '.KCCCCCCCCCCCCK.', '..KKCCCCCCCCKK..', '....KWWAAWWK....', '....KWKAAKWK....', '....KAAAAAAK....', '....KAAKKAAK....', '....KAAAAAAK....', '.....KK..KK.....', '....KK....KK....', '................', '................', '................', '................']
+        ],
+        onigiri: [
+            ['................', '................', '.......KK.......', '......KWWK......', '.....KWWWWK.....', '....KWWWWWWK....', '...KWWKWWKWWK...', '..KWWWWWWWWWWK..', '..KWWWWKKWWWWK..', '.KWWKKKKKKKKWWK.', '.KWWKKKKKKKKWWK.', '.KKKKKKKKKKKKKK.', '..KKKKKKKKKKKK..', '................', '................', '................'],
+            ['................', '.......KK.......', '......KWWK......', '.....KWWWWK.....', '....KWWWWWWK....', '...KWWKWWKWWK...', '..KWWWWWWWWWWK..', '..KWWWWKKWWWWK..', '.KWWKKKKKKKKWWK.', '.KWWKKKKKKKKWWK.', '.KKKKKKKKKKKKKK.', '..KKKKKKKKKKKK..', '................', '................', '................', '................']
+        ],
+        god: [
+            ['..AA.AAAAAA.AA..', '.A..AAAAAAAA..A.', '...KKKKKKKKKK...', '..KWWKKKKKKWWK..', '.KWWKWWKKWWKWWK.', '.KWWWWWWWWWWWWK.', '.KWWWWWPPWWWWWK.', 'PP.KKAAAAAAKK.AA', 'PP.KKAWWWWAKK.AA', '.P.KKAAAAAAKK.A.', '...KKKKKKKKKK...', '...KKKK..KKKK...', '..AAAA....AAAA..', '................', '................', '................'],
+            ['.AA..AAAAAA..AA.', '..A.AAAAAAAA.A..', '...KKKKKKKKKK...', '..KWWKKKKKKWWK..', '.KWWKWWKKWWKWWK.', '.KWWWWWWWWWWWWK.', 'PP.KWWWPPWWWK.AA', 'PP.KKAAAAAAKK.AA', '...KKAWWWWAKK...', '...KKAAAAAAKK...', '...KKKKKKKKKK...', '..AAAA....AAAA..', '................', '................', '................', '................']
+        ]
+    };
+
+    const PET_QUOTES = {
+        penguin: 'よしよし…深呼吸して単位の「÷8」と境界値だけ確認するペン…',
+        banana: 'なでなで助かるバナ〜！焦らず消去法✂️で切るバナ！',
+        shiba: 'なでられたワン！問題文の「誤っているもの」を見落とさないワン！',
+        hamster: 'もふもふ充電完了ハム！表の母数と単位を指差し確認だハム！',
+        nasu: '冷静にいこうナス。蛍光ペン🟡で条件に印を付ければ勝てるナス！',
+        takoyaki: 'アツアツ脳みそを一旦冷ますタコ！迷ったら🚩と△で飛ばすんやで〜'
+    };
+
+    function drawMockPixelSprite(canvas, key, frameIdx = 0, auraColor = null, jumpPx = 0) {
+        if (!canvas) return;
+        const frames = MOCK_PX_SPRITES[key] || MOCK_PX_SPRITES.penguin;
+        const rows = frames[frameIdx % frames.length];
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const s = Math.max(1, Math.floor(Math.min(w, h) / 18));
+        const ox = Math.floor((w - 16 * s) / 2);
+        const oy = Math.floor((h - 16 * s) / 2) + ((frameIdx % 2 === 0) ? -1 : 1) - jumpPx;
+        if (auraColor) {
+            ctx.fillStyle = auraColor;
+            ctx.beginPath();
+            ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.44, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        for (let r = 0; r < rows.length; r++) {
+            for (let c = 0; c < rows[r].length; c++) {
+                const ch = rows[r][c];
+                if (ch === '.') continue;
+                ctx.fillStyle = MOCK_PX_PAL[ch] || '#0D0E12';
+                ctx.fillRect(ox + c * s, oy + r * s, s, s);
+            }
+        }
+    }
+
+    function drawMbtiPixelOn2d(ctx, icon, cx, cy, size) {
+        const iconMap = {
+            '🐕': 'shiba', '🍆': 'nasu', '🐹': 'hamster', '🥦': 'broccoli',
+            '🐧': 'penguin', '🍌': 'banana', '🐙': 'takoyaki', '🍙': 'onigiri'
+        };
+        const key = iconMap[icon] || 'penguin';
+        const rows = (MOCK_PX_SPRITES[key] || MOCK_PX_SPRITES.penguin)[0];
+        const s = Math.max(2, Math.floor(size / 16));
+        const ox = Math.floor(cx - 8 * s);
+        const oy = Math.floor(cy - 8 * s);
+        for (let r = 0; r < rows.length; r++) {
+            for (let c = 0; c < rows[r].length; c++) {
+                const ch = rows[r][c];
+                if (ch === '.') continue;
+                ctx.fillStyle = MOCK_PX_PAL[ch] || '#0D0E12';
+                ctx.fillRect(ox + c * s, oy + r * s, s, s);
+            }
+        }
+    }
+
     const DISEASE_RULES = [
         {
             id: 'div8',
@@ -564,7 +669,161 @@
         return MBTI_TYPES['G-RISER'];
     }
 
-    // ===== 機能9：推しキャラ応援トースト =====
+    // ===== 機能9：推しキャラ見守り携帯液晶ギア（試験中）＆ 応援トースト =====
+    let examGearTick = 0;
+    let examGearTimer = null;
+    let titleLcdTimer = null;
+
+    function getExamDoneCounts() {
+        if (!cfg || !cfg.getAllActiveQuestions || !cfg.isQuestionAnswered) return { done: 0, total: 46 };
+        const activeList = cfg.getAllActiveQuestions();
+        let done = 0;
+        activeList.forEach(({ q }) => {
+            if (cfg.isQuestionAnswered(q)) done++;
+        });
+        return { done, total: activeList.length || 46 };
+    }
+
+    function getGearStage(done) {
+        if (done >= 40) return { lv: 5, cls: 'lv5', label: 'MAX 虚無神', aura: 'rgba(250, 204, 21, 0.34)', god: true };
+        if (done >= 30) return { lv: 4, cls: 'lv4', label: 'Lv.4 王冠', aura: 'rgba(250, 204, 21, 0.28)', ult: true };
+        if (done >= 20) return { lv: 3, cls: 'lv3', label: 'Lv.3 覚醒', aura: 'rgba(16, 185, 129, 0.28)' };
+        if (done >= 10) return { lv: 2, cls: 'lv2', label: 'Lv.2 集中', aura: 'rgba(56, 189, 248, 0.26)' };
+        return { lv: 1, cls: '', label: 'Lv.1 見守り', aura: null };
+    }
+
+    function resolveExamSpriteKey(favChar, stage) {
+        if (stage.god) return 'god';
+        if (stage.ult && favChar === 'penguin') return 'ult_penguin';
+        return favChar || 'penguin';
+    }
+
+    function renderExamTsumiGear(customMsg = null, jumpPx = 0) {
+        const gear = $('boost-tsumi-gear');
+        if (!gear) return;
+        const store = loadStore();
+        const visible = Boolean(boostState.inExam && store.cheerEnabled);
+        gear.classList.toggle('active', visible);
+        if (!visible) return;
+
+        const ch = CHARS[store.favChar] || CHARS.penguin;
+        const { done, total } = getExamDoneCounts();
+        const st = getGearStage(done);
+        gear.classList.remove('lv2', 'lv3', 'lv4', 'lv5');
+        if (st.cls) gear.classList.add(st.cls);
+        gear.classList.toggle('is-folded', Boolean(boostState.gearFolded));
+
+        const titleEl = $('boost-tg-title');
+        const lvEl = $('boost-tg-lv');
+        const pillEl = $('boost-tg-pill');
+        const msgEl = $('boost-tg-bubble');
+        if (titleEl) titleEl.textContent = `${ch.name} LCD`;
+        if (lvEl) lvEl.textContent = `${st.label} [${done}/${total}]`;
+        if (pillEl) pillEl.textContent = `Lv.${st.lv} ${done}/${total}`;
+        if (msgEl && customMsg) {
+            msgEl.textContent = customMsg;
+        } else if (msgEl && !boostState.gearMsgSet) {
+            boostState.gearMsgSet = true;
+            msgEl.textContent = `${ch.name}が左下で待機中！気分転換は「♥ なでる」へ`;
+        }
+
+        const cv = $('boost-tg-cv');
+        if (cv) {
+            const size = boostState.gearFolded ? 24 : 42;
+            if (cv.width !== size) { cv.width = size; cv.height = size; }
+            const sk = resolveExamSpriteKey(ch.id, st);
+            drawMockPixelSprite(cv, sk, examGearTick, st.aura, jumpPx);
+        }
+    }
+
+    function ensureExamTsumiGear() {
+        let gear = $('boost-tsumi-gear');
+        if (!gear) {
+            gear = document.createElement('aside');
+            gear.id = 'boost-tsumi-gear';
+            gear.className = 'boost-tsumi-gear';
+            gear.setAttribute('aria-label', '見守り携帯液晶ミニギア');
+            gear.innerHTML = `
+                <div class="boost-tg-head">
+                    <span class="boost-tg-title" id="boost-tg-title">チルペンギン LCD</span>
+                    <button type="button" class="boost-tg-fold-btn" id="boost-tg-fold" title="折りたたみ / 展開">－</button>
+                </div>
+                <div class="boost-tg-body">
+                    <div class="boost-tg-lcd" id="boost-tg-lcd" title="クリックでなでる / 展開">
+                        <canvas class="boost-lcd-cv" id="boost-tg-cv" width="42" height="42"></canvas>
+                    </div>
+                    <span class="boost-tg-pill" id="boost-tg-pill">Lv.1 0/46</span>
+                    <div class="boost-tg-right">
+                        <div class="boost-tg-bubble" id="boost-tg-bubble">今日も冷静に見守るペン…</div>
+                        <div class="boost-tg-foot">
+                            <span class="boost-tg-lv" id="boost-tg-lv">Lv.1 [0/46]</span>
+                            <button type="button" class="boost-pet-mini-btn" id="boost-tg-pet">♥ なでる</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(gear);
+
+            const petAction = () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                const st = loadStore();
+                const ch = CHARS[st.favChar] || CHARS.penguin;
+                const lcd = $('boost-tg-lcd');
+                if (lcd) {
+                    const h = document.createElement('span');
+                    h.className = 'boost-tg-heart';
+                    h.textContent = '♥';
+                    lcd.appendChild(h);
+                    setTimeout(() => h.remove(), 860);
+                }
+                renderExamTsumiGear(PET_QUOTES[ch.id] || PET_QUOTES.penguin, 3);
+            };
+
+            const foldBtn = $('boost-tg-fold');
+            if (foldBtn) {
+                foldBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    boostState.gearFolded = true;
+                    renderExamTsumiGear();
+                });
+            }
+            const petBtn = $('boost-tg-pet');
+            if (petBtn) {
+                petBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    petAction();
+                });
+            }
+            const lcdBox = $('boost-tg-lcd');
+            if (lcdBox) {
+                lcdBox.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (boostState.gearFolded) {
+                        boostState.gearFolded = false;
+                        renderExamTsumiGear();
+                    } else {
+                        petAction();
+                    }
+                });
+            }
+            gear.addEventListener('click', () => {
+                if (boostState.gearFolded) {
+                    boostState.gearFolded = false;
+                    renderExamTsumiGear();
+                }
+            });
+        }
+        if (!examGearTimer) {
+            examGearTimer = setInterval(() => {
+                if (!boostState.inExam) return;
+                examGearTick = (examGearTick + 1) % 2;
+                renderExamTsumiGear();
+            }, 550);
+        }
+        return gear;
+    }
+
     function ensureCheerToast() {
         let el = $('boost-cheer-toast');
         if (!el) {
@@ -594,12 +853,19 @@
         if (!msg) return;
         const el = ensureCheerToast();
         el.innerHTML = `
-            <div class="boost-cheer-ico">${ch.icon}</div>
+            <div class="boost-cheer-ico"><canvas id="boost-cheer-cv" width="34" height="34"></canvas></div>
             <div class="boost-cheer-body">
                 <div class="boost-cheer-name">${escapeHtml(ch.name)}の試験見守り応援</div>
                 <div class="boost-cheer-msg">「${escapeHtml(msg)}」</div>
             </div>
         `;
+        const ccv = $('boost-cheer-cv');
+        if (ccv) {
+            const { done } = getExamDoneCounts();
+            const st = getGearStage(done);
+            drawMockPixelSprite(ccv, resolveExamSpriteKey(ch.id, st), 0, st.aura);
+        }
+        renderExamTsumiGear(msg, 2);
         el.classList.add('show');
         if (boostState.cheerTimer) clearTimeout(boostState.cheerTimer);
         boostState.cheerTimer = setTimeout(() => {
@@ -615,6 +881,7 @@
             btn.classList.toggle('off', !store.cheerEnabled);
             btn.textContent = store.cheerEnabled ? `${ch.icon} 応援ON` : '🤫 集中OFF';
         }
+        renderExamTsumiGear();
         syncGuideExamBtn();
     }
 
@@ -829,7 +1096,17 @@
                         </button>
                     </div>
                     <div class="boost-char-picker" id="boost-char-picker">${charBtnsHtml}</div>
-                    <p class="boost-gacha-note">10問ごとの節目に右下で脱力応援（クリック邪魔ゼロ）。本番同様に静かにしたい時はOFFへ！</p>
+                    <div class="boost-title-lcd-row" id="boost-title-lcd-row">
+                        <div class="boost-lcd-screen">
+                            <canvas id="boost-title-lcd-cv" class="boost-lcd-cv" width="42" height="42"></canvas>
+                        </div>
+                        <div class="boost-title-lcd-meta">
+                            <div class="boost-title-lcd-name" id="boost-title-lcd-name">${escapeHtml((CHARS[store.favChar] || CHARS.penguin).name)}（見守り待機）</div>
+                            <div class="boost-title-lcd-msg" id="boost-title-lcd-msg">試験中は左下の携帯液晶ギアで進化＆応援するよ！</div>
+                        </div>
+                        <button type="button" id="btn-title-lcd-pet" class="boost-pet-mini-btn">♥ なでる</button>
+                    </div>
+                    <p class="boost-gacha-note">10問ごとの節目にドット絵液晶で脱力進化応援（本番同様に静かにしたい時は「ガチ集中OFF」へ！）</p>
                 </div>
             </div>
         `;
@@ -878,6 +1155,33 @@
                         showCheer('custom', `${ch.name}が今日の試験監督＆見守り係を担当するよ！一緒に頑張ろう！`);
                     }
                 });
+            });
+        }
+
+        // タイトル液晶ライブ描画＆「♥ なでる」
+        let titleLcdFrame = 0;
+        const paintTitleLcd = (jumpPx = 0) => {
+            const cv = $('boost-title-lcd-cv');
+            if (!cv) return;
+            const st = loadStore();
+            drawMockPixelSprite(cv, st.favChar || 'penguin', titleLcdFrame, 'rgba(56, 189, 248, 0.16)', jumpPx);
+        };
+        paintTitleLcd(0);
+        if (titleLcdTimer) clearInterval(titleLcdTimer);
+        titleLcdTimer = setInterval(() => {
+            titleLcdFrame = (titleLcdFrame + 1) % 2;
+            paintTitleLcd(0);
+        }, 560);
+
+        const titlePetBtn = $('btn-title-lcd-pet');
+        if (titlePetBtn) {
+            titlePetBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                const st = loadStore();
+                const ch = CHARS[st.favChar] || CHARS.penguin;
+                const msgEl = $('boost-title-lcd-msg');
+                if (msgEl) msgEl.textContent = PET_QUOTES[ch.id] || PET_QUOTES.penguin;
+                paintTitleLcd(3);
             });
         }
     }
@@ -1484,7 +1788,8 @@
 
             ctx.fillStyle = '#FFFFFF';
             ctx.font = '900 30px "M PLUS Rounded 1c", sans-serif';
-            ctx.fillText(`${d.mbti.icon} ${d.mbti.name}`, W / 2, 212);
+            ctx.fillText(d.mbti.name, W / 2 + 16, 212);
+            drawMbtiPixelOn2d(ctx, d.mbti.icon, 74, 200, 44);
 
             // 丸抜きヒーローアイコン＋スコアパネル
             const mx = 132, my = 326, mr = 72;
@@ -1803,7 +2108,7 @@
                 <div class="boost-card hot" id="boost-mbti-card">
                     <h4>✨ 情報Ⅰ 受験スタイル診断（8タイプ）</h4>
                     <div class="mbti-head-row">
-                        <div class="mbti-avatar">${mbti.icon}</div>
+                        <div class="mbti-avatar"><canvas id="boost-mbti-px-cv" width="44" height="44" style="image-rendering:pixelated;display:block;"></canvas></div>
                         <div>
                             <span class="mbti-code">${mbti.code}</span>
                             <div class="mbti-name">${escapeHtml(mbti.name)}</div>
@@ -1879,6 +2184,15 @@
 
         const mbtiInlineBtn = $('btn-open-mbti-inline');
         if (mbtiInlineBtn) mbtiInlineBtn.addEventListener('click', openMbtiCardModal);
+
+        const mbtiCv = $('boost-mbti-px-cv');
+        if (mbtiCv) {
+            const mctx = mbtiCv.getContext('2d');
+            if (mctx) {
+                mctx.clearRect(0, 0, mbtiCv.width, mbtiCv.height);
+                drawMbtiPixelOn2d(mctx, mbti.icon, 22, 22, 36);
+            }
+        }
 
         const luckyRetryBtn = $('btn-retry-wrong-lucky');
         if (luckyRetryBtn && combinedIds.length > 0) {
@@ -2098,6 +2412,7 @@
     const MockBoost = {
         init(config) {
             cfg = config;
+            ensureExamTsumiGear();
             ensureCheerToast();
             mountExamCheerToggle();
             renderTitleHub();
@@ -2105,11 +2420,18 @@
         },
 
         onShowTitle() {
+            boostState.inExam = false;
+            renderExamTsumiGear();
             hideCheer();
             renderTitleHub();
         },
 
         onStartExam(mode) {
+            boostState.inExam = true;
+            boostState.gearFolded = window.innerWidth <= 820;
+            boostState.gearMsgSet = false;
+            ensureExamTsumiGear();
+            renderExamTsumiGear();
             boostState.eliminated = {};
             boostState.confidences = {};
             boostState.lapSec = {};
@@ -2181,6 +2503,7 @@
                     showCheer(m);
                 }
             });
+            renderExamTsumiGear(null, 3);
             updateFzeroHud();
         },
 
@@ -2191,6 +2514,8 @@
         },
 
         onSubmitResult(res) {
+            boostState.inExam = false;
+            renderExamTsumiGear();
             hideCheer();
             renderResultBoostPanel(res);
         },

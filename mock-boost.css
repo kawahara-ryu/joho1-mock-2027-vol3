@@ -176,6 +176,235 @@
     color: #FEF08A;
 }
 
+/* タイトル画面 推しキャラ液晶プレビュー行 */
+.boost-title-lcd-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(7, 12, 29, 0.85);
+    border: 1.5px solid rgba(250, 204, 21, 0.45);
+    border-radius: 10px;
+    padding: 6px 9px;
+}
+.boost-lcd-screen {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    border: 2px solid #064E3B;
+    background:
+        linear-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 50% 45%, #163C32 0%, #091B17 100%);
+    background-size: 6px 6px, 6px 6px, 100% 100%;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.boost-lcd-cv {
+    display: block;
+    image-rendering: pixelated;
+}
+.boost-title-lcd-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.boost-title-lcd-name {
+    font-size: 0.78rem;
+    font-weight: 900;
+    color: #FEF08A;
+}
+.boost-title-lcd-msg {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #CBD5E1;
+    line-height: 1.35;
+}
+.boost-pet-mini-btn {
+    background: linear-gradient(135deg, #EC4899, #DB2777);
+    color: #FFFFFF;
+    border: 1px solid rgba(251, 207, 232, 0.7);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.boost-pet-mini-btn:hover {
+    filter: brightness(1.08);
+}
+
+/* ===== 案1：試験中 左下常駐折りたたみ式「つみべん携帯液晶ミニギア」 ===== */
+.boost-tsumi-gear {
+    position: fixed;
+    left: 14px;
+    bottom: 14px;
+    z-index: 335;
+    width: 236px;
+    max-width: calc(100vw - 28px);
+    background: linear-gradient(180deg, #101C42 0%, #081026 100%);
+    border: 2px solid #FACC15;
+    border-radius: 14px;
+    padding: 7px 9px 8px;
+    color: #F8FAFC;
+    font-family: "M PLUS Rounded 1c", sans-serif;
+    box-shadow: inset 0 0 0 1.5px #050914, inset 0 0 0 2.5px rgba(250, 204, 21, 0.42), 0 12px 28px rgba(0, 0, 0, 0.65);
+    display: none;
+}
+.boost-tsumi-gear.active {
+    display: block;
+}
+.boost-tsumi-gear.lv2 {
+    border-color: #38BDF8;
+    box-shadow: inset 0 0 0 1.5px #050914, 0 0 16px rgba(56, 189, 248, 0.42), 0 12px 28px rgba(0, 0, 0, 0.65);
+}
+.boost-tsumi-gear.lv3 {
+    border-color: #10B981;
+    box-shadow: inset 0 0 0 1.5px #050914, 0 0 18px rgba(16, 185, 129, 0.48), 0 12px 28px rgba(0, 0, 0, 0.65);
+}
+.boost-tsumi-gear.lv4,
+.boost-tsumi-gear.lv5 {
+    border-color: #FACC15;
+    box-shadow: inset 0 0 0 1.5px #050914, 0 0 20px rgba(250, 204, 21, 0.56), 0 12px 28px rgba(0, 0, 0, 0.65);
+}
+.boost-tg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 5px;
+}
+.boost-tg-title {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.67rem;
+    font-weight: 900;
+    color: #FEF08A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.boost-tg-fold-btn {
+    background: #172550;
+    color: #CBD5E1;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    border-radius: 6px;
+    padding: 1px 7px;
+    font-size: 0.7rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    line-height: 1.3;
+}
+.boost-tg-body {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.boost-tg-lcd {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    border: 2px solid #064E3B;
+    background:
+        linear-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 50% 45%, #163C32 0%, #091B17 100%);
+    background-size: 6px 6px, 6px 6px, 100% 100%;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+}
+.boost-tg-heart {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 0.78rem;
+    pointer-events: none;
+    animation: boostHeartRise 0.85s ease-out forwards;
+}
+@keyframes boostHeartRise {
+    0% { opacity: 1; transform: translateY(4px); }
+    100% { opacity: 0; transform: translateY(-14px); }
+}
+.boost-tg-right {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.boost-tg-bubble {
+    font-size: 0.7rem;
+    font-weight: 800;
+    line-height: 1.35;
+    color: #E2E8F0;
+    background: rgba(6, 11, 24, 0.84);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 7px;
+    padding: 4px 6px;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.boost-tg-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+.boost-tg-lv {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    font-weight: 900;
+    color: #86EFAC;
+    white-space: nowrap;
+}
+.boost-tg-pill {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: #FEF08A;
+    white-space: nowrap;
+}
+.boost-tsumi-gear.is-folded {
+    width: auto;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+.boost-tsumi-gear.is-folded .boost-tg-head,
+.boost-tsumi-gear.is-folded .boost-tg-right {
+    display: none;
+}
+.boost-tsumi-gear.is-folded .boost-tg-lcd {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border-width: 1.5px;
+}
+.boost-tsumi-gear.is-folded .boost-tg-pill {
+    display: inline-flex;
+}
+
 .boost-cheer-toggle {
     background: rgba(34, 197, 94, 0.18);
     color: #BBF7D0;
@@ -460,8 +689,8 @@
 /* ===== 機能9：スターフォックス風 顔グラ無線通信ウィンドウ（左下固定・電卓非干渉） ===== */
 .boost-cheer-toast {
     position: fixed;
-    left: 16px;
-    bottom: 16px;
+    left: 14px;
+    bottom: 132px;
     z-index: 340;
     min-width: 260px;
     max-width: 340px;
@@ -527,9 +756,19 @@
 .fz-power-fill { height: 100%; background: linear-gradient(90deg, #10B981, #38BDF8, #FACC15); transition: width 0.25s ease; }
 
 .boost-cheer-ico {
-    font-size: 1.7rem;
-    line-height: 1;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: #082F26;
+    border: 1.5px solid #34D399;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
+}
+.boost-cheer-ico canvas {
+    display: block;
+    image-rendering: pixelated;
 }
 
 .boost-cheer-body {
@@ -1126,7 +1365,11 @@
         right: 10px;
         left: 10px;
         max-width: none;
-        bottom: 12px;
+        bottom: 62px;
+    }
+    .boost-tsumi-gear {
+        left: 10px;
+        bottom: 10px;
     }
 }
 
