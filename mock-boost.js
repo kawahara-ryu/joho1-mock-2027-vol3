@@ -391,6 +391,7 @@
         guideSinglePref: false,
         guideHintLevel: {},   // qId -> 0 | 1 | 2
         guide5050Used: {},    // qId -> boolean
+        guide5050Reasons: {}, // qId -> Array<{ idx, mark, shortOpt, reason }>
         guideHintClicks: 0,
         guide5050Clicks: 0
     };
@@ -1492,6 +1493,128 @@
         return (raw.length >= 12 ? raw : '本文や図表の数値を1つずつ当てはめて、条件に合わない選択肢から消してみよう！') + (fmtTip ? ' ' + fmtTip : '');
     }
 
+    const ELIM_REASON_PATTERNS = [
+        { optRe: /強制終了|再起動/, qRe: /マルウェア|感染|初動|LAN/, msg: 'マルウェア感染時の最優先はネットワーク切断（LAN抜線・Wi-Fiオフ）なので、この対応は外せるよ！' },
+        { optRe: /サポート番号へ電話|警告先.*電話/, qRe: /マルウェア|感染|警告|サポート/, msg: '偽警告の連絡先へ電話するのは詐欺のワナ！まずはネット遮断が基本なので外せるよ！' },
+        { optRe: /手動で削除|証拠を残さない/, qRe: /マルウェア|感染|初動/, msg: '感染ファイルを独断で消すと原因調査・証拠保全ができなくなるため外せるよ！' },
+        { optRe: /バッファオーバーフロー|ブルートフォース|クロスサイト|SQLインジェクション/, qRe: /心理|電話|成りすまし|聞き出|隙/, msg: '人の隙や信頼を突く手口（ソーシャルエンジニアリング）とは別の技術的攻撃名なので外せるよ！' },
+        { optRe: /固定長[（(]?\s*4\s*bit/i, qRe: /5種類|6種類|7種類|8種類|5文字/, msg: '5〜8種類なら 2³=8 で3bitあれば表せるため、固定長4bitは大きすぎるよ！' },
+        { optRe: /固定長[（(]?\s*2\s*bit/i, qRe: /5種類|6種類|7種類|8種類|5文字/, msg: '2bitだと 2²=4 通りしか表せず種類数が足りないため外せるよ！' },
+        { optRe: /404/, qRe: /内部エラー|サーバ側|500|プログラム/, msg: '404は「ファイル未発見」で、サーバ内部障害は500。役割を照らすと外せるよ！' },
+        { optRe: /500/, qRe: /未発見|見つからな|404|リンク切/, msg: '500は「サーバ内部エラー」で、ファイル未発見は404。役割を照らすと外せるよ！' },
+        { optRe: /秘密鍵で暗号化|公開鍵で署名/, qRe: /公開鍵|暗号|署名/, msg: '暗号化は「相手の公開鍵」、署名は「自分の秘密鍵」という基本対応と食い違うよ！' },
+        { optRe: /自分の公開鍵で復号|相手の秘密鍵/, qRe: /公開鍵|暗号|署名/, msg: '他人の秘密鍵は渡らないし、自分の公開鍵では復号できないため外せるよ！' },
+        { optRe: /コピーを作らず|直接上書き|G\[y\]\[x\]\s*=\s*/, qRe: /ぼかし|フィルタ|平均|Copy/, msg: '元配列を直接上書きすると隣の色が壊れるため、複製配列を使う条件に反するよ！' },
+        { optRe: /n\s*-\s*1\s*まで/, qRe: /シフト|左へ|詰め|i\s*\+\s*1/, msg: '配列を i+1 で参照するループを n-1 まで回すと配列外参照になるため外せるよ！' },
+        { optRe: /相関があれば因果|必ず原因|因果関係が証明/, qRe: /相関|因果|疑似|交絡/, msg: '相関関係だけで因果と断定するのはNG（第三の要因や逆因果を疑う）なので外せるよ！' },
+        { optRe: /割合が高い.*実数|母数を.*無視|そのまま人数/, qRe: /帯グラフ|割合|構成比|人数/, msg: '帯グラフは100%構成比！母数×割合で実数検算しないと人数が逆転するため外せるよ！' },
+        { optRe: /排他制御.*不要|ロック.*不要/, qRe: /同時|二重|在庫|排他|トランザクション/, msg: '同時更新でデータが壊れるため、排他制御（ロック）不要の記述は外せるよ！' },
+        { optRe: /主キー.*重複|主キー.*空欄|NULL.*許/, qRe: /主キー|正規化|ID/, msg: '主キーは「重複なし・空欄（NULL）なし」が鉄則なので、この記述は外せるよ！' },
+        { optRe: /量子化\s*→\s*標本化|符号化\s*→\s*量子化|標本化\s*→\s*符号化/, qRe: /デジタル化|標本化|量子化|符号化/, msg: 'デジタル化の順序は必ず「標本化 → 量子化 → 符号化」なので順序違いで外せるよ！' },
+        { optRe: /DHCP/, qRe: /ドメイン|名前解決|URL.*IP/, msg: 'ドメインとIPの変換（名前解決）はDNS。DHCPはIP自動割当なので外せるよ！' },
+        { optRe: /DNS/, qRe: /自動割当|プライベート.*グローバル|アドレス変換/, msg: 'DNSは名前解決の仕組み。IP自動割当=DHCP、アドレス変換=NATと区別して外せるよ！' },
+        { optRe: /SMTP/, qRe: /受信|Web閲覧/, msg: 'SMTPはメール「送信」用プロトコル。受信やWeb閲覧とは役割が違うため外せるよ！' },
+        { optRe: /POP|IMAP/, qRe: /送信/, msg: 'POP/IMAPはメール「受信」用プロトコル。送信用はSMTPなので外せるよ！' },
+        { optRe: /SSL|TLS/, qRe: /平文|暗号化しない/, msg: 'SSL/TLSは通信を暗号化する仕組みなので、平文という説明とは食い違うよ！' },
+        { optRe: /ハフマン.*非可逆|ランレングス.*非可逆/, qRe: /圧縮|可逆|元に戻/, msg: 'ハフマン符号やランレングス圧縮は元のデータに完全復元できる「可逆圧縮」なので外せるよ！' },
+        { optRe: /非営利.*許諾なし|個人.*転載OK|出典.*不要/, qRe: /著作|引用|肖像|CC/, msg: '非営利でも無断Web公開や出典省略はNG。引用・許諾の要件に反するため外せるよ！' },
+        { optRe: /線形探索.*半分|二分探索.*整列不要/, qRe: /探索|線形|二分/, msg: '二分探索は「整列済み配列」が必須で半分ずつ絞る手法。定義が逆なので外せるよ！' },
+        { optRe: /幅優先.*スタック|深さ優先.*キュー/, qRe: /幅優先|深さ優先|BFS|DFS/, msg: '幅優先(BFS)はキュー(FIFO)、深さ優先(DFS)はスタック(LIFO)なので組合せが逆だよ！' },
+        { optRe: /p値.*5%以上.*棄却|p値.*大きい.*棄却/, qRe: /検定|棄却|有意|p値/, msg: '有意水準5%では「p値が0.05未満（小さい）」ときに帰無仮説を棄却するため逆だよ！' },
+        { optRe: /標準偏差.*大きい.*ばらつきが小/, qRe: /標準偏差|分散|ばらつき/, msg: '標準偏差が大きいほどデータの散らばりは「大きい」ため記述が逆だよ！' },
+        { optRe: /移動平均.*幅を広げ.*反応が速|端.*欠落.*減/, qRe: /移動平均|平滑/, msg: '移動平均の幅を広げると滑らかになる一方、両端欠落は増え急変への反応は鈍くなるよ！' },
+        { optRe: /無制限|細部まで完全.*再現/, qRe: /モデル|シミュ/, msg: 'モデル化は重要要素を抜き出して単純化する手法のため、完全再現という記述は外せるよ！' },
+        { optRe: /<=.*最小番号/, qRe: /最小|同着|Akibi/, msg: '同着時に最小番号を残すには厳密な「<」が必要。<=だと後の番号で上書きされるよ！' }
+    ];
+
+    function sanitizeElimReason(text, q, sh) {
+        let out = String(text || '').replace(/[⓪①②③④⑤⑥⑦⑧⑨]/g, '（該当選択肢）');
+        if (sh && Array.isArray(sh.ansList) && Array.isArray(sh.opts)) {
+            sh.ansList.forEach((aIdx) => {
+                const ansTxt = String(sh.opts[aIdx] || '').trim();
+                if (ansTxt.length >= 3) {
+                    out = out.split(ansTxt).join('［残った選択肢］');
+                }
+            });
+        }
+        return out.replace(/\s+/g, ' ').trim();
+    }
+
+    function buildElimReason(q, sh, wIdx) {
+        if (Array.isArray(q.elimReasons) && q.elimReasons[wIdx]) {
+            return sanitizeElimReason(q.elimReasons[wIdx], q, sh);
+        }
+        const optText = String((sh && sh.opts && sh.opts[wIdx]) || '').trim();
+        const correctText = String((sh && sh.opts && sh.ansList && sh.opts[sh.ansList[0]]) || '').trim();
+        const hayQ = `${q.unit || ''} ${q.prompt || ''} ${q.explain || ''}`;
+
+        // 1) a・b 正誤組合せ問題
+        if (sh && sh.format === 'ab') {
+            const getAB = (s) => {
+                const ma = s.match(/a\s*[：:]\s*(正|誤)/);
+                const mb = s.match(/b\s*[：:]\s*(正|誤)/);
+                return { a: ma ? ma[1] : '', b: mb ? mb[1] : '' };
+            };
+            const w = getAB(optText);
+            const c = getAB(correctText);
+            const diffA = w.a && c.a && w.a !== c.a;
+            const diffB = w.b && c.b && w.b !== c.b;
+            const ex = String(q.explain || '');
+            const hintTopic = diffA && !diffB
+                ? '記述 a の条件・要件'
+                : (!diffA && diffB ? '記述 b の条件・要件' : '記述 a と記述 b の両方');
+            const mPart = (diffB && !diffA)
+                ? ex.match(/b\s*は[^。]*[。]?/)
+                : ex.match(/a\s*は[^。]*[。]?/);
+            let detail = mPart ? mPart[0] : '';
+            detail = detail.replace(/^[ab]\s*は\s*(?:正|誤)\s*[（(]?/, '').replace(/[。）)\s]+$/g, '').trim();
+            detail = detail.replace(/(?<![\u4e00-\u9faf])(?:正|誤)(?![\u4e00-\u9faf])/g, '要判定');
+            if (detail.length > 46) detail = detail.slice(0, 46) + '…';
+            return sanitizeElimReason(
+                detail
+                    ? `${hintTopic}（${detail}）を本文と照らすと、この組合せは外せるよ！`
+                    : `${hintTopic}を1つずつ○×判定すると、この組合せは外せるよ！`,
+                q, sh
+            );
+        }
+
+        // 2) 情報I 典型誤答パターン辞書
+        for (const p of ELIM_REASON_PATTERNS) {
+            if (p.optRe.test(optText) && (!p.qRe || p.qRe.test(hayQ))) {
+                return sanitizeElimReason(p.msg, q, sh);
+            }
+        }
+
+        // 3) 複合選択肢（／区切り）で食い違う側を特定
+        if (optText.includes('／') && correctText.includes('／')) {
+            const wParts = optText.split('／').map((s) => s.trim());
+            const cParts = correctText.split('／').map((s) => s.trim());
+            const leftDiff = wParts[0] !== cParts[0];
+            const rightDiff = wParts[1] !== cParts[1];
+            if (leftDiff && !rightDiff) {
+                return sanitizeElimReason('前半の条件・数値が本文・図表と食い違うため切り捨てられるよ！（後半だけ合っていてもNG）', q, sh);
+            }
+            if (!leftDiff && rightDiff) {
+                return sanitizeElimReason('後半の記述・計算が条件と食い違うため切り捨てられるよ！（前半だけ合っていてもNG）', q, sh);
+            }
+            return sanitizeElimReason('前半・後半のどちらにも本文条件と合わない点があるため、この組合せは外せるよ！', q, sh);
+        }
+
+        // 4) 数値・計算系選択肢
+        if (/\d/.test(optText)) {
+            return sanitizeElimReason('問題文や図表の数値・単位（bit↔Bの÷8、境界値や掛け算）を当てはめると計算が合わず外せるよ！', q, sh);
+        }
+
+        // 5) 汎用フォールバック（単元ガイドと接続）
+        const unitTip = String(findUnitGuideHint(q) || '').split('。')[0];
+        return sanitizeElimReason(
+            unitTip
+                ? `「${unitTip}」の観点と照らすと条件に合わないため外せるよ！`
+                : '本文・図表の条件と矛盾する要素が含まれているため切り捨てられるよ！',
+            q, sh
+        );
+    }
+
     function applyGuide5050(q, sh) {
         if (!sh || !Array.isArray(sh.opts) || !Array.isArray(sh.ansList)) return;
         const wrongIndices = [];
@@ -1501,8 +1624,19 @@
         const removeCnt = Math.max(1, Math.min(wrongIndices.length - 1, Math.ceil(wrongIndices.length / 2)));
         // シャッフルして半分を消去法取り消し線へ
         const shuffled = [...wrongIndices].sort(() => Math.random() - 0.5);
+        const toRemove = shuffled.slice(0, removeCnt).sort((a, b) => a - b);
         if (!boostState.eliminated[q.id]) boostState.eliminated[q.id] = new Set();
-        shuffled.slice(0, removeCnt).forEach((wIdx) => boostState.eliminated[q.id].add(wIdx));
+        const marks = ['⓪', '①', '②', '③', '④', '⑤', '⑥', '⑦'];
+        boostState.guide5050Reasons[q.id] = toRemove.map((wIdx) => {
+            boostState.eliminated[q.id].add(wIdx);
+            const rawOpt = String(sh.opts[wIdx] || '').trim();
+            return {
+                idx: wIdx,
+                mark: marks[wIdx] || String(wIdx),
+                shortOpt: rawOpt.length > 26 ? rawOpt.slice(0, 26) + '…' : rawOpt,
+                reason: buildElimReason(q, sh, wIdx)
+            };
+        });
         if (!boostState.guide5050Used[q.id]) {
             boostState.guide5050Used[q.id] = true;
             boostState.guide5050Clicks += 1;
@@ -1607,12 +1741,12 @@
                 });
                 btnRow.appendChild(s2);
 
-                // STEP 3：50:50 ハズレ消し
+                // STEP 3：50:50 ハズレ消し＆絞込理由ガイド
                 if (!answered) {
                     const s3 = document.createElement('button');
                     s3.type = 'button';
                     s3.className = 'btn-guide-step pink' + (used5050 ? ' used' : '');
-                    s3.textContent = used5050 ? '③ ✅ ハズレ半分消去済' : '③ ✂️ 50:50 ハズレを消す';
+                    s3.textContent = used5050 ? '③ ✅ 絞込＆理由表示中' : '③ ✂️ 50:50 絞る＆理由を見る';
                     s3.disabled = used5050;
                     s3.addEventListener('click', () => applyGuide5050(q, sh));
                     btnRow.appendChild(s3);
@@ -1638,6 +1772,26 @@
                     }
                     hBox.innerHTML = html;
                     panel.appendChild(hBox);
+                }
+
+                // ✂️ 50:50 選択肢を絞る理由ガイドエリア
+                const elimReasons = boostState.guide5050Reasons[q.id];
+                if (used5050 && Array.isArray(elimReasons) && elimReasons.length > 0) {
+                    const eBox = document.createElement('div');
+                    eBox.className = 'guide-elim-box';
+                    eBox.innerHTML = `
+                        <div class="guide-elim-head">✂️ 選択肢を絞る理由（消去法ガイド）</div>
+                        <ul class="guide-elim-list">
+                            ${elimReasons.map((item) => `
+                                <li class="guide-elim-item">
+                                    <div class="guide-elim-choice"><span class="guide-elim-mark">${escapeHtml(item.mark)}</span>${escapeHtml(item.shortOpt)}</div>
+                                    <div class="guide-elim-reason">→ ${escapeHtml(item.reason)}</div>
+                                </li>
+                            `).join('')}
+                        </ul>
+                        <div class="guide-elim-foot">💡 残った選択肢どうしを本文・図表の条件と比べて最終決定しよう！</div>
+                    `;
+                    panel.appendChild(eBox);
                 }
 
                 promptEl.insertAdjacentElement('afterend', panel);
@@ -2439,6 +2593,7 @@
             boostState.cheerShown = {};
             boostState.guideHintLevel = {};
             boostState.guide5050Used = {};
+            boostState.guide5050Reasons = {};
             boostState.guideHintClicks = 0;
             boostState.guide5050Clicks = 0;
             // 大問別起動時に「大問別もガイド付き」チェックがONなら自動ガイドON、それ以外はOFF初期化（ガイドフル起動時は直後にtrue化）
