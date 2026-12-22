@@ -2621,3 +2621,348 @@
     border-left-color: #64748B;
     color: #CBD5E1;
 }
+
+/* ============================================================================
+   🎛️ 第4弾「理解の最終進化」5大アップグレード UI スタイル (v5.0)
+   ============================================================================ */
+
+/* 機能1：3つの学習コース 1タップ切替プリセット */
+.course-preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(9, 17, 40, 0.94);
+    border: 1.5px solid rgba(56, 189, 248, 0.42);
+    border-radius: 11px;
+    padding: 7px 11px;
+    margin: 0 0 8px;
+}
+.course-preset-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.course-preset-lbl {
+    font-size: 0.74rem;
+    font-weight: 900;
+    color: #93C5FD;
+}
+.btn-course-preset {
+    background: #1E293B;
+    color: #E2E8F0;
+    border: 1.5px solid #475569;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.74rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+.btn-course-preset.active {
+    background: linear-gradient(135deg, #059669, #0284C7);
+    border-color: #FACC15;
+    color: #FEF08A;
+}
+.btn-course-preset.gachi.active {
+    background: linear-gradient(135deg, #DC2626, #B45309);
+    border-color: #FACC15;
+    color: #FFFFFF;
+}
+.btn-trap-toggle {
+    background: #1E293B;
+    color: #FDE047;
+    border: 1.5px solid rgba(250, 204, 21, 0.45);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.73rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+.btn-trap-toggle.on {
+    background: rgba(244, 63, 94, 0.25);
+    border-color: #FB7185;
+    color: #FFE4E6;
+}
+.btn-trap-toggle:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* 本番ガチ60分モード：補助UI一括非表示 */
+body.boost-gachi-mode .q-assist-bar,
+body.boost-gachi-mode .calc-assist-box,
+body.boost-gachi-mode .mini-lab-box,
+body.boost-gachi-mode #boost-sec-map,
+body.boost-gachi-mode #boost-inline-trace,
+body.boost-gachi-mode #boost-focus-bar,
+body.boost-gachi-mode #boost-sec-weapons,
+body.boost-gachi-mode .btn-zoom-visual,
+body.boost-gachi-mode .tbl-zoom-bar,
+body.boost-gachi-mode .ab-judge-btns,
+body.boost-gachi-mode .ab-sorter-tip,
+body.boost-gachi-mode .boost-tsumi-gear,
+body.boost-gachi-mode .btn-hl-tool.study-toggle {
+    display: none !important;
+}
+
+/* 機能2：引っかけ注意語マーカー */
+.trap-mark {
+    border-radius: 4px;
+    padding: 0 3px;
+    font-weight: 900;
+}
+.trap-mark.neg {
+    background: rgba(244, 63, 94, 0.28);
+    color: #FFE4E6;
+    border-bottom: 1.5px solid #FB7185;
+}
+.trap-mark.unit {
+    background: rgba(250, 204, 21, 0.24);
+    color: #FEF08A;
+    border-bottom: 1.5px solid #FACC15;
+}
+
+/* 機能3：4大ラスボス単元 ミニ実験室 */
+.btn-formula-assist.lab {
+    background: rgba(6, 78, 59, 0.62);
+    border-color: #34D399;
+    color: #A7F3D0;
+}
+.btn-formula-assist.lab.active {
+    background: #047857;
+    color: #FEF08A;
+}
+.mini-lab-box {
+    display: none;
+    background: rgba(5, 22, 30, 0.96);
+    border: 1.5px solid #34D399;
+    border-radius: 10px;
+    padding: 9px 11px;
+    margin-bottom: 8px;
+    font-size: 0.76rem;
+}
+.mini-lab-box.show {
+    display: block;
+}
+.lab-title {
+    font-weight: 900;
+    color: #6EE7B7;
+    margin-bottom: 6px;
+}
+.lab-sw-row,
+.lab-ctrl-row,
+.lab-gate-flow,
+.lab-arr-row,
+.lab-huff-out {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.lab-sw-btn {
+    background: #1E293B;
+    color: #CBD5E1;
+    border: 2px solid #475569;
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-weight: 900;
+    font-size: 0.76rem;
+    cursor: pointer;
+}
+.lab-sw-btn.on {
+    background: #065F46;
+    border-color: #34D399;
+    color: #FEF08A;
+}
+.lab-gate-node {
+    background: #0F172A;
+    border: 1.5px solid #475569;
+    color: #94A3B8;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.73rem;
+    font-weight: 900;
+}
+.lab-gate-node.on {
+    background: rgba(16, 185, 129, 0.25);
+    border-color: #34D399;
+    color: #ECFDF5;
+}
+.lab-gate-node.out.on {
+    background: rgba(250, 204, 21, 0.26);
+    border-color: #FACC15;
+    color: #FEF08A;
+}
+.lab-gate-arrow { color: #94A3B8; font-weight: 900; }
+.lab-mode-btn {
+    background: #065F46;
+    color: #A7F3D0;
+    border: 1px solid #34D399;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+}
+.lab-mode-btn.bug {
+    background: #881337;
+    border-color: #FB7185;
+    color: #FFE4E6;
+}
+.lab-arr-cell {
+    min-width: 40px;
+    padding: 4px 5px;
+    border-radius: 6px;
+    border: 1.5px solid #334155;
+    background: #0F172A;
+    text-align: center;
+    font-family: "JetBrains Mono", Consolas, monospace;
+}
+.lab-arr-cell small { display: block; font-size: 0.62rem; color: #94A3B8; }
+.lab-arr-cell strong { font-size: 0.78rem; color: #E2E8F0; }
+.lab-arr-cell.in { border-color: #38BDF8; background: rgba(14, 116, 144, 0.26); }
+.lab-arr-cell.mid { border-color: #FACC15; background: rgba(250, 204, 21, 0.28); }
+.lab-arr-cell.mid strong { color: #FEF08A; }
+.lab-arr-cell.out { opacity: 0.35; }
+.lab-msg {
+    color: #FEF08A;
+    font-size: 0.73rem;
+    font-weight: 800;
+    line-height: 1.45;
+}
+.lab-code-dict {
+    color: #BAE6FD;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.72rem;
+}
+.lab-huff-chip {
+    border-radius: 6px;
+    padding: 3px 7px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.74rem;
+    border: 1px solid rgba(255,255,255,0.2);
+}
+.lab-huff-chip.c0 { background: rgba(56,189,248,0.25); color: #E0F2FE; }
+.lab-huff-chip.c1 { background: rgba(52,211,153,0.25); color: #ECFDF5; }
+.lab-huff-chip.c2 { background: rgba(250,204,21,0.25); color: #FEF9C3; }
+.lab-huff-chip.c3 { background: rgba(244,114,182,0.25); color: #FCE7F3; }
+.lab-huff-rest { font-family: "JetBrains Mono", Consolas, monospace; color: #94A3B8; letter-spacing: 1px; }
+.lab-huff-done { color: #6EE7B7; font-size: 0.76rem; }
+.lab-sql-btn {
+    background: #0F172A;
+    color: #CBD5E1;
+    border: 1px solid #475569;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+}
+.lab-sql-btn.active {
+    background: #1E3A8A;
+    border-color: #38BDF8;
+    color: #FEF08A;
+}
+.lab-sql-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.73rem;
+    background: #0F172A;
+}
+.lab-sql-tbl th, .lab-sql-tbl td {
+    border: 1px solid #334155;
+    padding: 4px 7px;
+    text-align: center;
+}
+.lab-sql-tbl th { background: #1E3A8A; color: #FEF08A; }
+
+/* 機能4：結果画面「ここが証拠！」インライン覗き見 */
+.ev-peek-wrap { margin-top: 7px; }
+.btn-ev-peek {
+    background: rgba(14, 116, 144, 0.35);
+    color: #BAE6FD;
+    border: 1.5px solid #38BDF8;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.74rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+}
+.btn-ev-peek.active { background: #0E7490; color: #FEF08A; }
+.ev-peek-box {
+    display: none;
+    margin-top: 6px;
+    background: #071226;
+    border: 1.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 10px;
+    padding: 10px;
+    overflow-x: auto;
+    max-height: 360px;
+    overflow-y: auto;
+}
+.ev-peek-box.show { display: block; }
+.ev-peek-box svg { max-width: 100%; height: auto; }
+.ev-empty { font-size: 0.76rem; color: #94A3B8; }
+
+/* 機能5：大問クリア「手に入れた3つの武器」 */
+.sec-weapons-card {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(250, 204, 21, 0.12));
+    border: 2px solid #FACC15;
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+.weapons-head {
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: #FEF08A;
+    margin-bottom: 7px;
+}
+.weapons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.weapon-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    background: rgba(15, 23, 47, 0.86);
+    border-radius: 8px;
+    padding: 6px 9px;
+}
+.weapon-num {
+    flex-shrink: 0;
+    background: #B45309;
+    color: #FEF08A;
+    font-size: 0.68rem;
+    font-weight: 900;
+    border-radius: 6px;
+    padding: 2px 6px;
+}
+.weapon-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.75rem;
+    color: #E2E8F0;
+    min-width: 0;
+}
+.weapon-body strong { color: #A7F3D0; }
+
+@media (max-width: 640px) {
+    .course-preset-bar { padding: 6px 8px; }
+    .lab-sel-target, .lab-huff-sel { max-width: 160px; }
+}

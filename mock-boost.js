@@ -409,7 +409,12 @@
         secMapOpen: {},       // secId -> boolean
         diffHighlightOn: {},  // qId -> boolean
         recipeOpen: {},       // qId -> boolean
-        recipeChecked: {}     // qId -> Set<number>
+        recipeChecked: {},    // qId -> Set<number>
+        // 🎛️ 第4弾「理解の最終進化」5大アップグレード (v5.0) 状態
+        coursePreset: 'normal', // 'deep' | 'normal' | 'gachi'
+        gachiMode: false,
+        trapMarkOn: false,
+        labOpen: {}           // qId -> boolean
     };
 
     // ===== ユーティリティ =====
@@ -958,6 +963,7 @@
         boostState.guideUsed = true;
         cfg.startExam('full', secIds, cfg.data.meta.timeLimitSec);
         applyGuideModeState(true, true);
+        applyCoursePreset('deep', true);
         const badge = $('exam-mode-badge');
         if (badge) badge.textContent = '🐣 初心者並走ガイドモード（時間無制限・1問ずつ伴走）';
         showCheer('custom', '初心者ガイドモード起動！焦らなくて大丈夫。①見る場所 → ②ヒント → ③50:50 の順に一緒に解こう！');
@@ -3110,6 +3116,7 @@
         boostState.drillKind = 'moya';
         cfg.startExam('drill', secIds, Math.max(300, qIds.length * 120), qIds);
         applyGuideModeState(true, true);
+        applyCoursePreset('deep', true);
         const badge = $('exam-mode-badge');
         if (badge) badge.textContent = `🌀 モヤモヤ撃破ドリル（${qIds.length}問・ガイド＆即解説）`;
         showCheer('custom', 'モヤモヤ撃破ドリル起動！納得したら「✅ 腑に落ちた！」を押してスッキリ消そう！');
@@ -3328,9 +3335,16 @@
             if (boostState.guideMode && !isGraded) {
                 attachStepRecipe(card, q, sh);
             }
+            // v5.0 機能2：引っかけ注意語の自動強調マーカー
+            applyTrapWordHighlight(card);
+            // v5.0 機能3：4大ラスボス単元「触って納得！ミニ実験室」
+            attachMiniLab(card, q);
         });
+        // v5.0 機能5：大問クリア直後の「この大問で手に入れた3つの武器」
+        mountSectionWeaponsCard(sec);
         // 機能1：1問集中ナビ描画
         applyFocusModeUI(sec);
+        syncCoursePresetBarUI();
     }
 
     function afterRenderDetailList(res, filterMode) {
@@ -3362,6 +3376,15 @@
             }
             if (!d.isCorrect && !card.querySelector('.miss-tag-row')) {
                 card.appendChild(createMissTagRow(d.q, () => refreshMissStrategyCard(res)));
+            }
+            // v5.0 機能4：結果画面「ここが証拠！」図表・DNCLインライン覗き見
+            if (!card.querySelector('.ev-peek-wrap')) {
+                const expAnchor = card.querySelector('.detail-exp') || card;
+                if (expAnchor && expAnchor !== card) {
+                    expAnchor.insertAdjacentElement('afterend', createEvidencePeekWidget(d));
+                } else {
+                    card.appendChild(createEvidencePeekWidget(d));
+                }
             }
         });
     }
@@ -4397,6 +4420,516 @@
         `;
     }
 
+    // ========================================================================
+    // 🎛️ 第4弾「理解の最終進化」5大アップグレード (v5.0)
+    //  1. 迷わない！「3つの学習コース 1タップ切替プリセット」
+    //  2. 設問文の「引っかけ注意語 自動強調マーカー」
+    //  3. 4大ラスボス単元「触って納得！ミニ実験室」（論理/二分探索/ハフマン/SQL）
+    //  4. 結果画面「ここが証拠！」図表・DNCLインライン覗き見
+    //  5. 大問クリア直後「この大問で手に入れた3つの武器」ミニまとめカード
+    // ========================================================================
+
+    // --- 機能1：3つの学習コース 1タップ切替プリセット ---
+    function syncCoursePresetBarUI() {
+        const bar = $('boost-course-bar');
+        if (!bar) return;
+        bar.querySelectorAll('.btn-course-preset').forEach((b) => {
+            b.classList.toggle('active', b.dataset.preset === boostState.coursePreset);
+        });
+        const tBtn = $('btn-trap-mark-toggle');
+        if (tBtn) {
+            const active = Boolean(boostState.trapMarkOn || boostState.guideMode) && !boostState.gachiMode;
+            tBtn.classList.toggle('on', active);
+            tBtn.textContent = active ? '⚡ 引っかけ語: ON' : '⚡ 引っかけ語: OFF';
+            tBtn.disabled = Boolean(boostState.gachiMode);
+        }
+    }
+
+    function applyCoursePreset(preset, silent = false) {
+        if (!['deep', 'normal', 'gachi'].includes(preset)) preset = 'normal';
+        boostState.coursePreset = preset;
+        const curSec = cfg && cfg.state ? cfg.state.currentSecId : '';
+
+        if (preset === 'deep') {
+            boostState.gachiMode = false;
+            boostState.guideMode = true;
+            boostState.guideUsed = true;
+            boostState.glossaryOn = true;
+            boostState.dnclRubyOn = true;
+            boostState.trapMarkOn = true;
+            boostState.focusMode = true;
+            if (curSec) boostState.secMapOpen[curSec] = true;
+            document.body.classList.remove('boost-gachi-mode');
+            if (cfg && cfg.state) cfg.state.timerPaused = true;
+        } else if (preset === 'gachi') {
+            boostState.gachiMode = true;
+            boostState.guideMode = false;
+            boostState.glossaryOn = false;
+            boostState.dnclRubyOn = false;
+            boostState.trapMarkOn = false;
+            boostState.focusMode = false;
+            if (curSec) boostState.secMapOpen[curSec] = false;
+            closeGlossaryPop();
+            stopInlineTraceAuto();
+            document.body.classList.add('boost-gachi-mode');
+            if (cfg && cfg.state && cfg.state.mode !== 'drill') cfg.state.timerPaused = false;
+        } else {
+            boostState.gachiMode = false;
+            boostState.guideMode = false;
+            boostState.glossaryOn = false;
+            boostState.dnclRubyOn = false;
+            boostState.trapMarkOn = false;
+            boostState.focusMode = false;
+            if (curSec) boostState.secMapOpen[curSec] = false;
+            document.body.classList.remove('boost-gachi-mode');
+            if (cfg && cfg.state && cfg.state.mode !== 'drill') cfg.state.timerPaused = false;
+        }
+
+        if (cfg && cfg.updateTimerUI) cfg.updateTimerUI();
+        syncGuideExamBtn();
+        if (curSec) {
+            applyDnclRuby(curSec);
+            applyGlossaryMarkup(curSec);
+            syncStudyToolbarUI(curSec);
+            mountSectionOverviewMap(curSec);
+        }
+        if (cfg && cfg.rerenderQuestions) cfg.rerenderQuestions();
+        syncCoursePresetBarUI();
+
+        if (!silent && cfg && cfg.sound) {
+            cfg.sound.playClick();
+            if (preset === 'deep') showCheer('custom', '🐣 とことん理解コース！用語・日本語訳・1問集中・引っかけ強調を全部ONにしたよ！');
+            else if (preset === 'gachi') hideCheer();
+        }
+    }
+
+    function mountCoursePresetBar() {
+        const tabsBar = $('sec-tabs-bar');
+        if (!tabsBar || !tabsBar.parentElement) return;
+        let bar = $('boost-course-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'boost-course-bar';
+            bar.className = 'course-preset-bar';
+            bar.setAttribute('aria-label', '学習コース切替');
+            bar.innerHTML = `
+                <div class="course-preset-left">
+                    <span class="course-preset-lbl">学習コース：</span>
+                    <button type="button" class="btn-course-preset" data-preset="deep">🐣 とことん理解</button>
+                    <button type="button" class="btn-course-preset" data-preset="normal">🎯 標準演習</button>
+                    <button type="button" class="btn-course-preset gachi" data-preset="gachi">🔥 本番ガチ60分</button>
+                </div>
+                <button type="button" id="btn-trap-mark-toggle" class="btn-trap-toggle">⚡ 引っかけ語: OFF</button>
+            `;
+            tabsBar.parentElement.insertBefore(bar, tabsBar);
+            bar.querySelectorAll('.btn-course-preset').forEach((btn) => {
+                btn.addEventListener('click', () => applyCoursePreset(btn.dataset.preset));
+            });
+            const tBtn = bar.querySelector('#btn-trap-mark-toggle');
+            if (tBtn) {
+                tBtn.addEventListener('click', () => {
+                    if (boostState.gachiMode) return;
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    boostState.trapMarkOn = !boostState.trapMarkOn;
+                    document.querySelectorAll('#questions-list .q-card[data-qid]').forEach(applyTrapWordHighlight);
+                    syncCoursePresetBarUI();
+                });
+            }
+        }
+        syncCoursePresetBarUI();
+    }
+
+    // --- 機能2：設問文の「引っかけ注意語 自動強調マーカー」 ---
+    const TRAP_NEG_RE = /(誤っているもの|適切でないもの|正しくないもの|該当しない|含まない|不要|必ず|すべて|2つ選べ|二つ選べ|非営利|無断|だけ|のみ)/g;
+    const TRAP_UNIT_RE = /(未満|以下|以上|より大き|より小さ|切り捨て|四捨五入|KiB|Byte|bit|KB|MB|Hz|bps|0始まり|昇順|降順)/g;
+
+    function highlightTrapText(raw) {
+        const safe = escapeHtml(raw);
+        return safe
+            .replace(TRAP_NEG_RE, '<mark class="trap-mark neg">$1</mark>')
+            .replace(TRAP_UNIT_RE, '<mark class="trap-mark unit">$1</mark>');
+    }
+
+    function applyTrapWordHighlight(card) {
+        if (!card) return;
+        const on = Boolean(boostState.trapMarkOn || boostState.guideMode) && !boostState.gachiMode;
+        const targets = [];
+        const pr = card.querySelector('.q-prompt');
+        if (pr) targets.push(pr);
+        card.querySelectorAll('.ab-stmt-row').forEach((row) => {
+            const sp = row.querySelectorAll('span')[1];
+            if (sp && !sp.classList.contains('ab-tag')) targets.push(sp);
+        });
+        targets.forEach((el) => {
+            if (el.dataset.origTrapText === undefined) {
+                el.dataset.origTrapText = el.textContent || '';
+            }
+            if (!on) {
+                el.textContent = el.dataset.origTrapText;
+            } else {
+                el.innerHTML = highlightTrapText(el.dataset.origTrapText);
+            }
+        });
+    }
+
+    // --- 機能3：4大ラスボス単元「触って納得！ミニ実験室」 ---
+    function detectMiniLabKind(q) {
+        const hay = `${q.unit || ''} ${q.prompt || ''}`;
+        if (/論理回路|ゲート|ド・モルガン|\bAND\b|\bOR\b|\bNOT\b/.test(hay)) return 'logic';
+        if (/二分探索|bsearch/.test(hay)) return 'bsearch';
+        if (/ハフマン|接頭語/.test(hay)) return 'huffman';
+        if (/\bSQL\b|\bSELECT\b|\bGROUP BY\b|\bWHERE\b|\bORDER BY\b/.test(hay)) return 'sql';
+        return '';
+    }
+
+    function renderMiniLabContent(box, kind) {
+        box.innerHTML = '';
+        box.addEventListener('click', (e) => e.stopPropagation());
+
+        if (kind === 'logic') {
+            const st = { A: 0, B: 0, C: 0 };
+            box.innerHTML = `
+                <div class="lab-title">⚡ ミニ論理回路スイッチ実験：Y = (NOT A) AND (B OR C)</div>
+                <div class="lab-sw-row">
+                    <button type="button" class="lab-sw-btn" data-in="A">A = 0</button>
+                    <button type="button" class="lab-sw-btn" data-in="B">B = 0</button>
+                    <button type="button" class="lab-sw-btn" data-in="C">C = 0</button>
+                </div>
+                <div class="lab-gate-flow">
+                    <span class="lab-gate-node" id="lab-n-nota">NOT A = 1</span>
+                    <span class="lab-gate-arrow">＋</span>
+                    <span class="lab-gate-node" id="lab-n-bc">B OR C = 0</span>
+                    <span class="lab-gate-arrow">→</span>
+                    <span class="lab-gate-node out" id="lab-n-y">出力 Y = 0</span>
+                </div>
+            `;
+            const paint = () => {
+                const nA = st.A ? 0 : 1;
+                const bc = (st.B || st.C) ? 1 : 0;
+                const y = (nA && bc) ? 1 : 0;
+                box.querySelectorAll('.lab-sw-btn').forEach((b) => {
+                    const k = b.dataset.in;
+                    b.textContent = `${k} = ${st[k]}`;
+                    b.classList.toggle('on', st[k] === 1);
+                });
+                const eA = box.querySelector('#lab-n-nota');
+                const eBC = box.querySelector('#lab-n-bc');
+                const eY = box.querySelector('#lab-n-y');
+                eA.textContent = `NOT A = ${nA}`; eA.classList.toggle('on', nA === 1);
+                eBC.textContent = `B OR C = ${bc}`; eBC.classList.toggle('on', bc === 1);
+                eY.textContent = `出力 Y = ${y}`; eY.classList.toggle('on', y === 1);
+            };
+            box.querySelectorAll('.lab-sw-btn').forEach((b) => {
+                b.addEventListener('click', () => {
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    const k = b.dataset.in;
+                    st[k] = st[k] ? 0 : 1;
+                    paint();
+                });
+            });
+            paint();
+            return;
+        }
+
+        if (kind === 'bsearch') {
+            const ARR = [12, 18, 25, 34, 49, 60, 72, 88];
+            let target = 72, buggy = false, L = 0, R = 7, mid = -1, steps = 0, msg = '「▶ 1歩進める」を押してみよう！', done = false;
+            box.innerHTML = `
+                <div class="lab-title">🔎 ミニ二分探索 ＆ 「+1忘れ無限ループ」実験</div>
+                <div class="lab-ctrl-row">
+                    <select class="calc-sim-input lab-sel-target" aria-label="探索値">
+                        <option value="72">探索値: 72 (あり)</option>
+                        <option value="18">探索値: 18 (あり)</option>
+                        <option value="99">探索値: 99 (未登録)</option>
+                    </select>
+                    <button type="button" class="lab-mode-btn">正常 (mid+1)</button>
+                    <button type="button" class="it-ctrl-btn accent lab-step-btn">▶ 1歩進める</button>
+                    <button type="button" class="it-ctrl-btn lab-reset-btn">↻ リセット</button>
+                </div>
+                <div class="lab-arr-row"></div>
+                <div class="lab-msg"></div>
+            `;
+            const paint = () => {
+                const row = box.querySelector('.lab-arr-row');
+                row.innerHTML = ARR.map((v, i) => {
+                    const cls = (i < L || i > R) ? 'out' : (i === mid ? 'mid' : 'in');
+                    return `<div class="lab-arr-cell ${cls}"><small>[${i}]</small><strong>${v}</strong></div>`;
+                }).join('');
+                box.querySelector('.lab-mode-btn').textContent = buggy ? '⚠️ +1忘れバグ版' : '✅ 正常 (mid+1)';
+                box.querySelector('.lab-mode-btn').classList.toggle('bug', buggy);
+                box.querySelector('.lab-msg').textContent = `L=${L}, R=${R}, 回数=${steps} ｜ ${msg}`;
+            };
+            const reset = () => { L = 0; R = 7; mid = -1; steps = 0; done = false; msg = '探索スタート準備OK！'; paint(); };
+            box.querySelector('.lab-sel-target').addEventListener('change', (e) => { target = Number(e.target.value); reset(); });
+            box.querySelector('.lab-mode-btn').addEventListener('click', () => { buggy = !buggy; reset(); });
+            box.querySelector('.lab-reset-btn').addEventListener('click', reset);
+            box.querySelector('.lab-step-btn').addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playLightOn();
+                if (done) return;
+                if (L > R) { msg = '見つかりませんでした（return -1）'; done = true; paint(); return; }
+                const prevL = L;
+                steps++;
+                mid = Math.floor((L + R) / 2);
+                if (ARR[mid] === target) { msg = `🎉 A[${mid}]=${target} を ${steps}回 で発見！`; done = true; }
+                else if (ARR[mid] < target) {
+                    L = buggy ? mid : mid + 1;
+                    if (buggy && L === prevL && steps >= 3) {
+                        msg = `🚨 無限ループ発生！L=${L}, R=${R}, mid=${mid} で範囲が1ミリも縮まりません！`;
+                        done = true;
+                    } else {
+                        msg = `A[${mid}]=${ARR[mid]} < ${target} → 右半分へ（L=${L}）`;
+                    }
+                } else {
+                    R = buggy ? mid : mid - 1;
+                    msg = `A[${mid}]=${ARR[mid]} > ${target} → 左半分へ（R=${R}）`;
+                }
+                paint();
+            });
+            paint();
+            return;
+        }
+
+        if (kind === 'huffman') {
+            const CODES = { '0': 'A', '10': 'B', '110': 'C', '1111': 'D', '1110': 'E' };
+            const SAMPLES = ['1011001110', '0101101111'];
+            let bits = SAMPLES[0], pos = 0, tokens = [];
+            box.innerHTML = `
+                <div class="lab-title">🌲 ハフマン1文字ずつ色分け復号実験（接頭語条件）</div>
+                <div class="lab-ctrl-row">
+                    <span class="lab-code-dict">A=0 / B=10 / C=110 / D=1111 / E=1110</span>
+                </div>
+                <div class="lab-ctrl-row">
+                    <select class="calc-sim-input lab-huff-sel" aria-label="符号列">
+                        <option value="1011001110">1011001110</option>
+                        <option value="0101101111">0101101111</option>
+                    </select>
+                    <button type="button" class="it-ctrl-btn accent lab-step-btn">▶ 1文字ずつ復号</button>
+                    <button type="button" class="it-ctrl-btn lab-reset-btn">↻ リセット</button>
+                </div>
+                <div class="lab-huff-out"></div>
+            `;
+            const paint = () => {
+                const rest = bits.slice(pos);
+                const chips = tokens.map((t, i) => `<span class="lab-huff-chip c${i % 4}">${escapeHtml(t.code)}→<strong>${t.ch}</strong></span>`).join('');
+                const word = tokens.map((t) => t.ch).join('');
+                box.querySelector('.lab-huff-out').innerHTML = `${chips}${rest ? `<span class="lab-huff-rest">${escapeHtml(rest)}</span>` : `<span class="lab-huff-done">🎉 完成：<strong>${word}</strong></span>`}`;
+            };
+            const reset = () => { pos = 0; tokens = []; paint(); };
+            box.querySelector('.lab-huff-sel').addEventListener('change', (e) => { bits = e.target.value; reset(); });
+            box.querySelector('.lab-reset-btn').addEventListener('click', reset);
+            box.querySelector('.lab-step-btn').addEventListener('click', () => {
+                if (pos >= bits.length) return;
+                if (cfg && cfg.sound) cfg.sound.playLightOn();
+                let buf = '';
+                for (let i = pos; i < bits.length; i++) {
+                    buf += bits[i];
+                    if (CODES[buf]) {
+                        tokens.push({ code: buf, ch: CODES[buf] });
+                        pos = i + 1;
+                        break;
+                    }
+                }
+                paint();
+            });
+            paint();
+            return;
+        }
+
+        if (kind === 'sql') {
+            const ROWS = [
+                { cls: '1A', item: 'たこ焼き', price: 300 },
+                { cls: '1B', item: 'お茶', price: 150 },
+                { cls: '1A', item: 'クレープ', price: 400 },
+                { cls: '1B', item: '焼きそば', price: 350 },
+                { cls: '1C', item: '綿あめ', price: 200 }
+            ];
+            let step = 0;
+            box.innerHTML = `
+                <div class="lab-title">🗄️ SQL 3段階変形実験（行の変化を目で追おう）</div>
+                <div class="lab-ctrl-row">
+                    <button type="button" class="lab-sql-btn" data-st="0">① 全件(FROM)</button>
+                    <button type="button" class="lab-sql-btn" data-st="1">② WHERE ≥300</button>
+                    <button type="button" class="lab-sql-btn" data-st="2">③ GROUP BY クラス</button>
+                    <button type="button" class="lab-sql-btn" data-st="3">④ ORDER BY DESC</button>
+                </div>
+                <div class="lab-sql-out"></div>
+            `;
+            const paint = () => {
+                box.querySelectorAll('.lab-sql-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.st) === step));
+                const out = box.querySelector('.lab-sql-out');
+                if (step === 0 || step === 1) {
+                    const list = step === 0 ? ROWS : ROWS.filter((r) => r.price >= 300);
+                    out.innerHTML = `<table class="lab-sql-tbl"><thead><tr><th>クラス</th><th>商品</th><th>金額</th></tr></thead><tbody>${list.map((r) => `<tr><td>${r.cls}</td><td>${r.item}</td><td>${r.price}</td></tr>`).join('')}</tbody></table>`;
+                } else {
+                    const grp = {};
+                    ROWS.filter((r) => r.price >= 300).forEach((r) => { grp[r.cls] = (grp[r.cls] || 0) + r.price; });
+                    let list = Object.entries(grp).map(([cls, sum]) => ({ cls, sum }));
+                    if (step === 3) list.sort((a, b) => b.sum - a.sum);
+                    out.innerHTML = `<table class="lab-sql-tbl"><thead><tr><th>クラス</th><th>合計金額</th></tr></thead><tbody>${list.map((r) => `<tr><td>${r.cls}</td><td>${r.sum}</td></tr>`).join('')}</tbody></table>`;
+                }
+            };
+            box.querySelectorAll('.lab-sql-btn').forEach((b) => {
+                b.addEventListener('click', () => {
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    step = Number(b.dataset.st);
+                    paint();
+                });
+            });
+            paint();
+        }
+    }
+
+    function attachMiniLab(card, q) {
+        if (!card || !q) return;
+        const kind = detectMiniLabKind(q);
+        if (!kind) return;
+        const assistBar = card.querySelector('.q-assist-bar');
+        if (!assistBar || assistBar.querySelector('.btn-formula-assist.lab')) return;
+
+        const isOpen = Boolean(boostState.labOpen[q.id]);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-formula-assist lab' + (isOpen ? ' active' : '');
+        btn.textContent = isOpen ? '🧪 実験ラボを閉じる' : '🧪 触って実験ラボ';
+
+        const box = document.createElement('div');
+        box.className = 'mini-lab-box' + (isOpen ? ' show' : '');
+        renderMiniLabContent(box, kind);
+
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            boostState.labOpen[q.id] = !boostState.labOpen[q.id];
+            const nowOpen = Boolean(boostState.labOpen[q.id]);
+            btn.classList.toggle('active', nowOpen);
+            btn.textContent = nowOpen ? '🧪 実験ラボを閉じる' : '🧪 触って実験ラボ';
+            box.classList.toggle('show', nowOpen);
+        });
+        assistBar.appendChild(btn);
+        const calcBox = card.querySelector('.calc-assist-box');
+        (calcBox || assistBar).insertAdjacentElement('afterend', box);
+    }
+
+    // --- 機能4：結果画面「ここが証拠！」図表・DNCLインライン覗き見 ---
+    function extractEvidenceCloneForResult(sec, q) {
+        if (!sec || !sec.passageHtml) return null;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = sec.passageHtml;
+        const refs = extractRefs(q);
+        let target = null;
+        for (const ref of refs) {
+            if (ref.type === 'dncl-line' || ref.type === 'dncl-prog') {
+                const blks = tmp.querySelectorAll('.dncl-block');
+                const idx = Math.max(0, Number(ref.prog || 1) - 1);
+                target = blks[idx] || blks[0] || null;
+                if (target) break;
+            }
+            if (ref.type === 'cap') {
+                const cands = tmp.querySelectorAll('.svg-frame, .exam-table, .sub-block');
+                for (const el of cands) {
+                    if ((el.textContent || '').includes(ref.key)) { target = el; break; }
+                }
+                if (target) break;
+            }
+            if (ref.type === 'uline') {
+                const cands = tmp.querySelectorAll('.dlg-line, .sub-block p');
+                for (const el of cands) {
+                    if ((el.textContent || '').includes(ref.key)) { target = el; break; }
+                }
+                if (target) break;
+            }
+        }
+        if (!target) target = tmp.querySelector('.svg-frame, .dncl-block, .exam-table, .sub-block');
+        if (!target) return null;
+        const clone = target.cloneNode(true);
+        // SVG内ID重複衝突回避
+        let idIdx = 0;
+        const idMap = {};
+        clone.querySelectorAll('svg [id]').forEach((node) => {
+            const oldId = node.getAttribute('id');
+            if (!oldId) return;
+            const newId = `ev_${q.id}_${oldId}_${++idIdx}`;
+            idMap[oldId] = newId;
+            node.setAttribute('id', newId);
+        });
+        if (Object.keys(idMap).length > 0) {
+            clone.querySelectorAll('svg *').forEach((node) => {
+                ['marker-end', 'marker-start', 'fill', 'stroke', 'clip-path', 'filter'].forEach((attr) => {
+                    const v = node.getAttribute(attr);
+                    if (!v || !v.includes('url(#')) return;
+                    let nv = v;
+                    Object.entries(idMap).forEach(([o, n]) => { nv = nv.split(`url(#${o})`).join(`url(#${n})`); });
+                    if (nv !== v) node.setAttribute(attr, nv);
+                });
+            });
+        }
+        return clone;
+    }
+
+    function createEvidencePeekWidget(d) {
+        const wrap = document.createElement('div');
+        wrap.className = 'ev-peek-wrap';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-ev-peek';
+        btn.textContent = '📍 問題の図表・本文（ここが証拠！）を確認';
+        const box = document.createElement('div');
+        box.className = 'ev-peek-box';
+        let built = false;
+        btn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            if (!built) {
+                built = true;
+                const clone = extractEvidenceCloneForResult(d.sec, d.q);
+                if (clone) box.appendChild(clone);
+                else box.innerHTML = '<div class="ev-empty">該当する本文・図表が見つかりませんでした。</div>';
+            }
+            const open = box.classList.toggle('show');
+            btn.classList.toggle('active', open);
+            btn.textContent = open ? '▲ 証拠の図表・本文をたたむ' : '📍 問題の図表・本文（ここが証拠！）を確認';
+        });
+        wrap.appendChild(btn);
+        wrap.appendChild(box);
+        return wrap;
+    }
+
+    // --- 機能5：大問クリア直後の「この大問で手に入れた3つの武器」 ---
+    function mountSectionWeaponsCard(sec) {
+        const listEl = $('questions-list');
+        if (!listEl || !sec || !cfg || !cfg.state) return;
+        const old = $('boost-sec-weapons');
+        if (old) old.remove();
+        if (boostState.gachiMode) return;
+
+        const targetQs = (sec.questions || []).filter((q) => !cfg.state.drillQIds || cfg.state.drillQIds.has(q.id));
+        const isGraded = Boolean(cfg.state.gradedSections && cfg.state.gradedSections[sec.id]);
+        const doneCnt = targetQs.filter((q) => cfg.isQuestionAnswered && cfg.isQuestionAnswered(q)).length;
+        if (!isGraded && (targetQs.length === 0 || doneCnt < targetQs.length)) return;
+
+        const weapons = [];
+        const seen = new Set();
+        targetQs.forEach((q) => {
+            const u = String(q.unit || '').replace(/^第\d章[：:\s]*/, '').trim();
+            if (!u || seen.has(u) || weapons.length >= 3) return;
+            seen.add(u);
+            weapons.push({ unit: u, mantra: findDeepWhy(q).mantra });
+        });
+        if (weapons.length === 0) return;
+
+        const card = document.createElement('div');
+        card.id = 'boost-sec-weapons';
+        card.className = 'sec-weapons-card';
+        card.innerHTML = `
+            <div class="weapons-head">🎒 ${escapeHtml(sec.shortTitle)}で手に入れた ${weapons.length}つの武器！</div>
+            <div class="weapons-list">
+                ${weapons.map((w, i) => `<div class="weapon-item"><span class="weapon-num">武器${i + 1}</span><div class="weapon-body"><strong>${escapeHtml(w.unit)}</strong><span>🔑 ${escapeHtml(w.mantra)}</span></div></div>`).join('')}
+            </div>
+        `;
+        const banner = listEl.querySelector('#sec-grade-banner');
+        if (banner) banner.insertAdjacentElement('afterend', card);
+        else listEl.insertBefore(card, listEl.firstChild);
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -4410,6 +4943,7 @@
 
         onShowTitle() {
             boostState.inExam = false;
+            document.body.classList.remove('boost-gachi-mode');
             closeGlossaryPop();
             stopInlineTraceAuto();
             closeVisualZoom();
@@ -4445,14 +4979,20 @@
             boostState.diffHighlightOn = {};
             boostState.recipeOpen = {};
             boostState.recipeChecked = {};
+            boostState.labOpen = {};
+            boostState.coursePreset = 'normal';
+            boostState.gachiMode = false;
+            boostState.trapMarkOn = false;
             boostState.glossaryOn = false;
             boostState.dnclRubyOn = false;
+            document.body.classList.remove('boost-gachi-mode');
             // 大問別起動時に「大問別もガイド付き」チェックがONなら自動ガイドON、それ以外はOFF初期化（ガイドフル起動時は直後にtrue化）
             const autoSingleGuide = (mode === 'single' && boostState.guideSinglePref);
             boostState.guideMode = autoSingleGuide;
             boostState.guideUsed = autoSingleGuide;
             if (mode !== 'drill') boostState.drillKind = null;
             mountExamCheerToggle();
+            mountCoursePresetBar();
             syncCheerExamBtn();
             if (autoSingleGuide) {
                 setTimeout(() => applyGuideModeState(true, true), 0);
@@ -4524,6 +5064,7 @@
 
         onSubmitResult(res) {
             boostState.inExam = false;
+            document.body.classList.remove('boost-gachi-mode');
             closeGlossaryPop();
             stopInlineTraceAuto();
             closeVisualZoom();
