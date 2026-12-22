@@ -476,7 +476,8 @@
             wrongBank: {},
             moyaBank: {},
             missTags: {},
-            chapterStats: {}
+            chapterStats: {},
+            tourDone: false
         };
     }
 
@@ -492,7 +493,8 @@
                 wrongBank: parsed.wrongBank || {},
                 moyaBank: parsed.moyaBank || {},
                 missTags: parsed.missTags || {},
-                chapterStats: parsed.chapterStats || {}
+                chapterStats: parsed.chapterStats || {},
+                tourDone: Boolean(parsed.tourDone)
             });
         } catch (_) {
             return defaultStore();
@@ -1603,9 +1605,9 @@
         { optRe: /<=.*最小番号/, qRe: /最小|同着|Akibi/, msg: '同着時に最小番号を残すには厳密な「<」が必要。<=だと後の番号で上書きされるよ！' }
     ];
 
-    function sanitizeElimReason(text, q, sh) {
+    function sanitizeElimReason(text, q, sh, revealAnswer = false) {
         let out = String(text || '').replace(/[⓪①②③④⑤⑥⑦⑧⑨]/g, '（該当選択肢）');
-        if (sh && Array.isArray(sh.ansList) && Array.isArray(sh.opts)) {
+        if (!revealAnswer && sh && Array.isArray(sh.ansList) && Array.isArray(sh.opts)) {
             sh.ansList.forEach((aIdx) => {
                 const ansTxt = String(sh.opts[aIdx] || '').trim();
                 if (ansTxt.length >= 3) {
@@ -1616,11 +1618,281 @@
         return out.replace(/\s+/g, ' ').trim();
     }
 
-    function buildElimReason(q, sh, wIdx) {
-        if (Array.isArray(q.elimReasons) && q.elimReasons[wIdx]) {
-            return sanitizeElimReason(q.elimReasons[wIdx], q, sh);
+    // ========================================================================
+    // ✨ v7.0 方向性D：難問42問（Vol.1〜Vol.3 各14問）全選択肢ピンポイント専用解説辞書
+    //  ・キーは「正解以外の選択肢の正確な文字列」（ランダムシャッフル完全対応）
+    //  ・正解肢は絶対に登録しない／丸数字や生$・生改行は不使用
+    // ========================================================================
+    const CUSTOM_ELIM_BY_VOL = {
+        vol1: {
+            q1_3: {
+                '総ビット数は 215 bit、固定長（3 bit）より 85 bit 削減': '各符号長×頻度を足すと 45+50+45+40+20 = 200 bit。215 bitはAやEのビット数の掛け違いだよ！',
+                '総ビット数は 200 bit、固定長（4 bit）より 200 bit 削減': 'ハフマン総数200 bitは合っているけど、5種類なら2^3=8通りに収まるので固定長は4 bitではなく3 bitだよ！',
+                '総ビット数は 240 bit、固定長（3 bit）より 60 bit 削減': '総ビット数の足し算が40 bit多いよ。出現回数45の頻出文字に短い1 bit符号を当てた分を正しく合計しよう！'
+            },
+            q1_4: {
+                'BCAD': '最後の「1110」はEだよ！Dは「1111」なので、末尾1ビットの見間違いに要注意。',
+                'CBAD': '先頭の「10」はB。「110」はCなので、最初の区切り位置が1ビットずれているよ。',
+                'BACE': 'B(10)の直後は「110」なのでC！先に0を単独でAと読んでしまうと後半が崩れるよ。',
+                'BDCE': '「110」はC、「1111」がDだよ。2文字目で1の個数を数え間違えているよ。',
+                'BAEC': '最後の2文字が逆だよ。0はA、残りの「1110」がEだから順番を左から丁寧に追おう。'
+            },
+            q1_5: {
+                '400 KB': 'ステレオ（2ch）の「×2」を掛け忘れているよ！モノラル計算ではなく左右2チャンネル分を計算しよう。',
+                '1,600 KB': '元の値の2倍になってしまっているよ。標本化20,000Hz×16bit×2ch×10秒を÷8してKBに直そう。',
+                '6,400 KB': 'ビット→バイト変換の「÷8」を忘れている超定番ワナ！6,400 Kbit を8で割ると 800 KB だよ。',
+                '320 KB': '量子化16bitを8bit（1バイト）と勘違いするなどの桁・乗数ミスだよ。16bit＝2バイトで計算しよう。',
+                '200 KB': '÷8した後にさらにステレオや秒数で割りすぎているよ。20,000×2B×2ch×10秒＝800,000 Bだよ。'
+            },
+            q1_7: {
+                'R1からR2への物理回線が断線している ／ R1の次ホップを LAN1 へ折り返すよう修正する': 'R1とR2の間でパケットが行き来しているのは設定ミスによるループだよ。LAN1へ折り返してもLAN3には届かないよ！',
+                '宛先IPアドレスがMACアドレスと衝突している ／ R3の転送表から直接接続の行を削除する': 'IPとMACは役割が違う階層なので衝突しないよ。また直接接続の行を消すとR3がLAN3へ届けられなくなるよ！',
+                'R2のDNSキャッシュが期限切れになっている ／ R1とR2のサブネットマスクをすべて0にする': 'IP転送ループはDNSではなくルーティングテーブルの次ホップ誤りが原因！マスク全0化は経路破壊になるよ。'
+            },
+            q1_8: {
+                '4 通り ／ (NOT L) OR (A AND B)': '最終段はANDゲートだからORではないよ！ORにしてしまうと施錠中(L=1)でも条件次第で扉が開いて危険だよ。',
+                '5 通り ／ NOT (L AND A AND B)': 'これはNAND相当で、L=1でもAかBが0なら開いてしまう式だよ。上段NOT Lと下段A OR BのANDを作ろう。',
+                '1 通り ／ (NOT L) AND (A AND B)': '下段は「A OR B」なので、AとBの両方ではなくどちらか一方でも1ならOK！1通りは少なすぎるよ。'
+            },
+            q1_9: {
+                '① Y = 1（開） ／ ② Y = 1（開）': '施錠中(L=1)のとき NOT L = 0 になるよ。ANDは片方が0なら必ず0になるので、条件1は閉(Y=0)になる！',
+                '① Y = 1（開） ／ ② Y = 0（閉）': '条件1と条件2の判定が両方とも逆！L=1なら強制的に0、L=0・A=0・B=1なら OR側が1になって開(Y=1)になるよ。',
+                '① Y = 0（閉） ／ ② Y = 0（閉）': '条件1は合っているけど、条件2はL=0でNOT L=1、かつB=1だから(A OR B)=1。AND出力はY=1（開）になるよ！'
+            },
+            q2_4: {
+                '生徒ごとの注文画面を静的HTMLに変更し、データベースから商品表の在庫数列を削除する。': '在庫数列を消したら残数管理ができず売り越しだらけになるよ。静的HTML化も同時購入の対策にはならないよ。',
+                '同時に複数端末からアクセスされた場合は、通信パケットをランダムに破棄して再送を禁止する。': 'パケットをランダム破棄して再送禁止にすると正常な注文まで失われて大混乱！トランザクション制御で解決しよう。',
+                '注文表の主キーを廃止し、同じ注文IDが重複してもエラーを出さず上書き保存するよう変更する。': '主キー廃止は一意性の破壊！注文IDが上書きされると別人の注文データまで消えてしまうよ。'
+            },
+            q2_5: {
+                '合計 6 バイト ／ 有効 24 ビット': '半角英数字「A」「1」は各1バイトだから合計は 1+1+3=5バイト！3バイトの制御ビットを除くと有効ビットは16bitだよ。',
+                '合計 5 バイト ／ 有効 24 ビット': '合計5バイトは正解！でも24bitは制御ビット（1110/10/10）まで含めた総ビット数。有効なx部分は4+6+6=16bitだよ。',
+                '合計 3 バイト ／ 有効 16 ビット': '有効16bitは正解！でも「A1情」は1B+1B+3Bで合計5バイト。全3文字を各1バイトと数えるミスに注意しよう。'
+            },
+            q2_6: {
+                'U+6835（取り出した16bit：0110 1000 0011 0101）': '2バイト目の「10」という先頭制御ビットまで混ぜてしまっているよ。各バイトのx部分だけを抜き出してつなげよう。',
+                'U+E683（取り出した16bit：1110 0110 1000 0011）': '1バイト目E6の先頭制御ビット「1110」を削り忘れているよ！E6→下4bit(0110)、83→下6bit、85→下6bitだよ。',
+                'U+6385（取り出した16bit：0110 0011 1000 0101）': '2・3バイト目の下6bitの連結区切りがずれているよ。16bit全体「0110 0000 1100 0101」を4bitごとに16進へ直そう。',
+                'U+6085（取り出した16bit：0110 0000 1000 0101）': '中ほどの「1100」が抜け落ちているよ。2バイト目(83=10000011)の下2bit「11」と3バイト目上位「00」を合わせるとCになるよ。',
+                'U+6C05（取り出した16bit：0110 1100 0000 0101）': '2桁目と3桁目の「0」と「C」が逆になっているよ。0110(6)・0000(0)・1100(C)・0101(5)の順に並べよう。'
+            },
+            q2_9: {
+                '販売後在庫 0 は品切れとみなされるため補充され、3時間目開始在庫は 10 個': '補充数はQ=6個だよ！0+6=6個であって、元の4個を残して足す10個にはならないよ。',
+                '販売後在庫 0 が L=3 未満でないため補充されず、3時間目開始在庫は 0 個': '0は3未満だし、条件は「L以下（<=3）」だよ。どちらの解釈でも0は補充トリガーを満たすから開始在庫6個になる！',
+                '販売後在庫 4 が L=3 を超えるため補充されず、3時間目開始在庫は 4 個': '開始在庫4から注文4を引いた「販売後在庫」は0だよ。引く前の開始在庫で補充判定してしまうミスに注意！'
+            },
+            q2_10: {
+                '4時間目の不足数は 0 個、5時間目終了後の廃棄数は 4 個': '4時間目は開始在庫4に対して需要D=6だから2個足りないよ！在庫不足の引き算(6-4=2)と5時間目の残数を丁寧に追おう。',
+                '4時間目の不足数は 2 個、5時間目終了後の廃棄数は 8 個': '不足数2は正解！でも最終5時間目の終了時は「補充しない」ルールだから、6-4=2個がそのまま廃棄数だよ（+6補充しない）。',
+                '4時間目の不足数は 4 個、5時間目終了後の廃棄数は 0 個': '4時間目の開始在庫は4、需要6なので不足は2個だよ。5時間目は補充後在庫6から需要4を引いて2個残るよ。'
+            },
+            q2_11: {
+                '1時間目終了時は補充が発生せず、4時間目に 2 個の品切れがそのまま発生する': 'L=5に変えたので、1時間目の販売後在庫4は「4<=5」を満たすよ！すぐ+6補充が走るのが変更前との違いだよ。',
+                '1時間目終了時に補充(+6)が発生するが、4時間目にも 2 個の品切れが発生する': '1時間目後に+6補充→開始10。2時間目6、3時間目4(再び+6補充で開始10)となるので、4時間目の需要6は余裕でさばけるよ！',
+                '1時間目終了時は補充が発生せず、4時間目終了時に在庫が 0 個でちょうど売り切れる': 'L=5のとき販売後在庫4はしっかり補充条件を満たすよ。3時間目終了時にも4<=5で補充が入る点を確認しよう。'
+            },
+            q3_1: {
+                'n - 1': '超定番の範囲外エラー！i = n - 1 で L[i + 1] を読むと存在しない L[n] にアクセスしてクラッシュするよ。',
+                'n': 'i = n まで回すと L[n] と L[n + 1] の両方が配列の外にはみ出すよ。最後の有効添字は n - 1 だよ！',
+                'n - 3': '1回シフトが足りず、末尾から2番目の要素が前詰めされないまま残ってしまうよ。',
+                'n + 1': '配列サイズを大きく通り越して即座に範囲外エラーになるよ。',
+                '0': 'i = 0 の1回しか実行されず、要素が1つ分しか左へ詰まらないよ。'
+            },
+            q3_5b: {
+                '除外される端画素は 20 個 ／ 1画素あたり 8 個を加算': '「5×4=20」は四隅の画素を二重に数えているよ！さらに3×3平均は中心の自分自身も含めた9個を加算するよ。',
+                '除外される端画素は 16 個 ／ 1画素あたり 5 個を加算': '外周16個は正解！ただし5個加算は十字型フィルタの場合。3×3の正方形近傍なら斜め4マスも含めた9個だよ。',
+                '除外される端画素は 9 個 ／ 1画素あたり 9 個を加算': '9個は「内側で計算対象になる画素数」だよ！問題が聞いているのは「除外される端画素（25-9=16個）」だよ。'
+            }
+        },
+        vol2: {
+            q1_2: {
+                'SAは改変禁止を意味するため色味加工は不可だが営利販売は可能 ／ エコーチェンバー': 'SAは「同一条件継承」、改変禁止は「ND」、非営利は「NC」だよ！2つの略語の意味が完全に入れ替わっているよ。',
+                'NCは著作権放棄を意味するためクレジット表記も非営利制限も不要 ／ デジタルデバイド': 'NCは「NonCommercial（非営利）」の意味！著作権放棄はCC0だよ。クレジット表記(BY)も必須だよ。',
+                'BY-NC-SAは公的機関専用であり学校文化祭では許諾書がないと使用不可 ／ ソーシャルグラフ': 'CCライセンスは誰でも条件を守れば許諾なしで使える共通ルール！非営利・表示・同一条件継承を守れば利用OKだよ。'
+            },
+            q1_5: {
+                '圧縮後 12 bit ／ 圧縮率は約 37.5%（20 bit 削減）': 'ラインAは白・黒・白の3組あるから 3組×5bit=15bitだよ。12bitは1組あたり4bitと掛け間違えているよ。',
+                '圧縮後 20 bit ／ 圧縮率は約 62.5%（12 bit 削減）': 'ランレングスは変化点ごとに3組（白12・黒14・白6）で収まるよ。4組×5bit=20bitではないよ。',
+                '圧縮後 15 bit ／ 圧縮率は約 53.1%（15 bit 削減）': '圧縮後15bitは正解！でも圧縮率は「圧縮後÷圧縮前＝15÷32＝約46.9%」。削減率(17÷32＝53.1%)と逆転させないで！'
+            },
+            q1_6: {
+                '圧縮後 16 bit となり元の半分に圧縮される（交互模様でも周期性があれば必ず半減する）': 'ランレングス圧縮は「同じ値の連続」をまとめる方式だから、交互の市松模様はすべて長さ1になって逆に膨らむよ！',
+                '圧縮後 32 bit となり元のサイズと完全に一致する（可逆圧縮は決して元サイズを超えない）': '可逆圧縮でもデータとの相性が悪いと元のサイズより増える（膨張する）ことがあるよ！必ず縮むわけではないんだ。',
+                '圧縮後 64 bit となり元の2倍になるが、元の白黒模様の一部が失われる非可逆圧縮となる': 'ランレングス圧縮は完全に元へ戻せる「可逆圧縮」だよ。そして1組5bit×32組＝160bit（5倍）に膨張するよ。'
+            },
+            q1_8: {
+                '① 桁落ち ／ ② 打ち切り誤差': '0.1の2進表現は無限循環小数なので「丸め誤差」、極端に大きい数に小さい数を足して消えるのが「情報落ち」だよ！',
+                '① 情報落ち ／ ② 丸め誤差': '説明と誤差名がちょうど逆さま！2進小数の丸め込みが「丸め誤差」、大小の差で消えるのが「情報落ち」だよ。',
+                '① オーバーフロー ／ ② 桁落ち': 'オーバーフローは表現できる最大値を超えるエラーだよ。0.1の誤差や微小数の消失とは仕組みが違うよ。',
+                '① 丸め誤差 ／ ② 桁落ち': '前半の丸め誤差はバッチリ！でも桁落ちは「ほぼ等しい2数の引き算」で有効桁が減る現象。大小差の足し算は「情報落ち」だよ。',
+                '① 打ち切り誤差 ／ ② 情報落ち': '後半の情報落ちはバッチリ！でも打ち切り誤差は無限級数などを途中で打ち切る誤差。2進循環小数を有限桁にするのは「丸め誤差」だよ。'
+            },
+            q1_9: {
+                '192.168.10.16 ／ 最大 16 台': 'ネットワーク部は正解！でもホスト数16通りから「ネットワークアドレス」と「ブロードキャストアドレス」の2つを引くから最大14台だよ！',
+                '192.168.10.0 ／ 最大 254 台': 'それはマスクが255.255.255.0（/24）の場合！今回は第4オクテットが240（/28）なので16刻みで区切られるよ。',
+                '192.168.10.24 ／ 最大 14 台': '最大14台は正解！でも25(00011001) AND 240(11110000) は 00010000＝16だよ。24は16の倍数じゃないね。'
+            },
+            q2_1: {
+                '付加するビットは 1 ／ データ中の 0 が 3 個で奇数になっているため': '偶数パリティは「0の個数」ではなく「1の個数」を偶数にするルールだよ！データ中の1は4個（すでに偶数）だね。',
+                '付加するビットは 1 ／ 全体のビット長を 8 ビット偶数にするため': 'ビット長を揃えるのではなく「1の個数の合計」を偶数にする仕組みだよ。1が4個あるので足すのは0！',
+                '付加するビットは 0 ／ 末尾のビットが 1 なので反転させるため': '答えの0は偶然同じだけど理由が違うよ。末尾ビット反転ではなく、全体の1の個数が4個（偶数）だから0を付加するよ。'
+            },
+            q2_2: {
+                '行1・列2 に誤りあり ／ 正しいビット値は 1': '誤り位置（行1・列2）は正解！受信表の(行1, 列2)が1になっていて奇数が起きているから、反転させて0に訂正するよ。',
+                '行2・列1 に誤りあり ／ 正しいビット値は 0': '行と列の番号が逆になっているよ！もう一度「1の個数が奇数になっている行・列」を丁寧に数えよう。',
+                '行3・列2 に誤りあり ／ 正しいビット値は 1': '行3の1の個数は偶数だよ。奇数になっているのは行1と列2の交差点で、元の正しい値は0だよ。'
+            },
+            q2_6: {
+                'DDoS攻撃（パスワード長増加） ／ フィッシング（ランレングス圧縮）': 'DDoSは大量通信による妨害、フィッシングは偽サイト誘導だよ。ランレングス圧縮は画像圧縮技術でセキュリティ対策ではないよ。',
+                'XSS（プレースホルダ利用） ／ SQLインジェクション（ブラウザのキャッシュ削除）': '名前と対策が丸ごと逆！DBを守るプレースホルダはSQLインジェクション対策、HTMLエスケープはXSS対策だよ。',
+                'ブルートフォース攻撃（CAPTCHA） ／ ランサムウェア（HTMLエスケープ処理）': 'HTMLエスケープはランサムウェア（身代金ウイルス）対策ではなくXSS対策！攻撃名と対策の対応を整理しよう。'
+            },
+            q2_9: {
+                '利息 1,500 円 ／ 元金充当 1,500 円 ／ 月末残高 98,500 円': '年利15%を12で割ると月利は1.25%だよ（1.5%は÷10のミス！）。100,000×0.15÷12＝1,250円だよ。',
+                '利息 1,250 円 ／ 元金充当 3,000 円 ／ 月末残高 97,000 円': '利息1,250円は正解！でも返済額3,000円のうちまず利息に1,250円持っていかれるので、元金が減るのは1,750円だけだよ。',
+                '利息 15,000 円 ／ 元金充当 1,750 円 ／ 月末残高 112,000 円': '利息15,000円は1年分（÷12忘れ）だよ！1ヶ月分は100,000×0.15÷12＝1,250円だよ。'
+            },
+            q2_10: {
+                '=INT(\x24B\x246*B2/12)': '固定したい年利セル(B2)と動かしたい前月残高(B6)の絶対参照が完全に逆だよ！',
+                '=INT(B6*B2/12)': '下へオートフィルすると年利セルがB3, B4...とずれて壊れてしまうよ。年利B2を絶対参照で固定しよう！',
+                '=INT(\x24B\x246*\x24B\x242/12)': '前月残高(B6)まで固定すると、2ヶ月目以降もずっと100,000円のまま計算されてしまうよ！',
+                '=INT(B6*\x24B\x243/12)': '参照しているセルの行番号がB2ではなくB3になっているよ。表の年利が何行目にあるか見直そう。',
+                '=INT(B6*\x24B\x242*12)': '年利を月利に直すときは「×12」ではなく「÷12」だよ！これだと利息が144倍になってしまうよ。'
+            },
+            q2_11: {
+                '利息 1,250 円 ／ 月末残高 96,500 円': '前月残高が98,250円に減っているのに、1ヶ月目と同じ利息1,250円をそのまま使い回してしまっているよ。',
+                '利息 1,229 円 ／ 月末残高 96,479 円': '98,250×0.15÷12＝1,228.125。INT関数は「切り捨て」だから1,229ではなく1,228円だよ！',
+                '利息 1,205 円 ／ 月末残高 96,455 円': '2ヶ月目の残高98,250円に対する利息の掛け算がずれているよ。98,250×0.15÷12をゆっくり計算しよう。'
+            },
+            q3_1: {
+                '0': '内側ループを0から回すと、もう確定した左側の最小要素までまた選んでしまって配列が壊れるよ！',
+                'i - 1': 'iの左隣はすでに確定済みだよ。比較すべきは暫定最小値min_idx(=i)より右側の i + 1 から末尾まで！',
+                '1': '固定値1から始めると、iが大きくなったときに確定済み要素を再び探してしまってNGだよ。',
+                'n - 1': 'jをn-1から始めると末尾の1要素しか調べられず、未整列部分から最小値を見つけられないよ。',
+                'min_idx': 'min_idxはiと同じ値なので自分自身とムダな比較を1回することになるよ。その右隣 i + 1 から始めよう！'
+            },
+            q3_5: {
+                '配列が最初から完全昇順であれば、比較回数も 4 回へ激減し交換回数は 0 回になる。': '選択ソートは途中終了しないので、完全昇順でも比較回数は常に10回のまま！激減するのは挿入ソートの特徴だよ。',
+                '比較回数は常に 5 回で済むが、1パスごとに最大 4 回の要素交換が発生する。': '比較回数と交換回数が逆転しているよ！比較は4+3+2+1＝10回、交換は1パス最大1回（最大4回）だよ。',
+                '配列が完全降順のときは比較回数が 20 回に増え、交換回数も 10 回に増加する。': '選択ソートはどんな並びでも比較回数は n×(n-1)÷2 ＝10回で一定、交換回数も最大n-1＝4回だよ！'
+            },
+            q3_8: {
+                '本配列では 10 回 ／ 完全昇順でも常に 10 回（選択ソートと同じ）': 'それは選択ソートの回数だよ！挿入ソートは左が昇順になった時点で内側ループを抜けるからずっと少ないよ。',
+                '本配列では 4 回 ／ 完全昇順なら 0 回（ループを1回も実行しない）': '完全昇順でも「前の要素より小さいか」を毎回1回ずつ確かめるので、0回ではなく n-1＝4回比較するよ。',
+                '本配列では 8 回 ／ 完全昇順なら 6 回（要素数より必ず多くなる）': 'ほぼ整列済みのデータこそ挿入ソートの得意分野！本配列では5回、完全昇順なら4回でサッと終わるよ。'
+            }
+        },
+        vol3: {
+            q1_5: {
+                '6.912 MB': '1秒分のデータ量すら足りず、30fpsの「×30」を掛け忘れているよ！全300フレーム分を計算しよう。',
+                '20.736 MB': '秒数「×10秒」を掛け忘れているよ！10秒動画は 30fps × 10秒 ＝ 300フレームだよ。',
+                '1,658.88 MB': '24bitをそのまま掛けて「÷8」を忘れた超定番ワナ！1,658.88を8で割ると正解の207.36 MBになるよ。',
+                '103.68 MB': 'ちょうど正解の半分になっているよ。24bitは3バイト（2バイトではない）なので色深度の掛け算を見直そう。',
+                '69.12 MB': '色深度24bit（＝3バイト）の「×3」を忘れているよ！白黒や8bitカラーではなくフルカラー3Bで計算しよう。'
+            },
+            q1_6: {
+                'アキュムレータ ／ 補助記憶より低速だが電源を切っても内容が保持される（不揮発性）': 'アキュムレータは演算結果を一時保管するレジスタだよ。主記憶（RAM）は高速だけど電源オフで消える揮発性！',
+                'プログラムカウンタ ／ 補助記憶より大容量で電源を切っても内容が保持される（不揮発性）': '前半のプログラムカウンタは正解！でも主記憶は補助記憶より小容量で、電源を切ると消える揮発性メモリだよ。',
+                '命令デコーダ ／ CPUの演算装置よりも高速にデータを永久保存できる（不揮発性）': '命令デコーダは命令を解読する回路で、アドレス保持ではないよ。主記憶も永久保存（不揮発性）ではないよ。'
+            },
+            q2_2: {
+                '3 件 ／ 「情報入門」「暗号図鑑」「ネットワーク」': '「ネットワーク」はそもそも分野が「情報」のAND条件と14日以上の両方に合わないよ。表で1行ずつ確認しよう。',
+                '3 件 ／ 「情報入門」「暗号図鑑」「歴史案内」': '「歴史案内」は分野が「歴史」だよ！WHEREの「分野=\'情報\'」で最初に外れる行だね。',
+                '1 件 ／ 「情報入門」のみ': '「暗号図鑑」(B03)も分野が情報で貸出日数14日だから条件「>=14」を満たすよ！見落としに注意しよう。',
+                '2 件 ／ 「情報入門」「歴史案内」': '「歴史案内」は分野条件に合わないよ。分野=\'情報\' かつ 貸出日数>=14 を両方満たす2冊を選ぼう。',
+                '4 件 ／ 「情報入門」「統計探偵」「暗号図鑑」「歴史案内」': 'これは貸出日数>=14だけで絞った結果だよ！AND条件「分野=\'情報\'」も必ず同時にチェックしよう。'
+            },
+            q2_3: {
+                'S1 は貸出 3 件・延滞計 2 日 ／ 延滞1位は S1（計 3 日）': 'S1の延滞はL01(0)+L03(2)+L06(1)=計3日、そしてS2がL02(3)+L05(5)=計8日なので1位はS2だよ！',
+                'S1 は貸出 2 件・延滞計 8 日 ／ 延滞1位は S2（計 5 日）': 'S1とS2の集計データが入れ替わっているよ。貸出表の生徒IDを1行ずつS1/S2/S3に仕分けよう。',
+                'S1 は貸出 3 件・延滞計 3 日 ／ 延滞1位は S3（計 0 日）': '前半S1の集計は正解！でもORDER BY DESCは「降順（大きい順）」だから、0日のS3は最下位だよ。'
+            },
+            q2_4: {
+                '情報分野 3 件 ／ 統計分野 1 件': '貸出表の件数は全部で6件あるよ！4件分しか数えていないので、同じ本(B01やB02)を2回借りた行も見落とさないで。',
+                '情報分野 3 件 ／ 統計分野 3 件': '蔵書IDを結合するとB04も情報分野だよ！統計分野はL02とL06の2件だけだから4件と2件になるよ。',
+                '情報分野 5 件 ／ 統計分野 1 件': 'B02(統計)はL02とL06の2回借りられているよ！重複した貸出もすべて1件ずつ数えよう。'
+            },
+            q2_5: {
+                '鍵 X = 受信者（生徒）の公開鍵 ／ 鍵 Y = 受信者（生徒）の秘密鍵': 'それは「秘密の内容を隠して送る公開鍵暗号」の鍵の向き！デジタル署名は送信者本人の鍵ペアを使うよ。',
+                '鍵 X = 送信者（図書館）の公開鍵 ／ 鍵 Y = 送信者（図書館）の秘密鍵': '送信者の公開鍵は誰でも持っているので、それで署名できたら誰でも偽造できてしまうよ！作成は秘密鍵だよ。',
+                '鍵 X = 受信者（生徒）の秘密鍵 ／ 鍵 Y = 送信者（図書館）の公開鍵': '作成側が受信者の秘密鍵では「図書館本人が発行した証明」にならないよ。作成も検証も送信者の鍵ペアだよ！'
+            },
+            q2_7: {
+                '文書本体も図書館の秘密鍵で完全に秘匿されるため、経路上の第三者が盗聴しても文書の中身は一切読めない。': 'デジタル署名は「本人証明・改ざん検知」が目的で、文書本体は平文のまま送るから盗聴防止（機密性）はできないよ！',
+                'デジタル署名単体でサーバへの大量リクエスト（DDoS攻撃）を自動的に遮断し、可用性を100%保証できる。': 'DDoS攻撃によるサービス停止（可用性の低下）を防ぐのはFWやCDN等の対策だよ。署名単体では防げないよ。',
+                'ハッシュ値が平文に添付されているため、文書が1文字でも書き換えられたかどうかを検出することはできない。': 'むしろハッシュ値があるからこそ、1文字の改ざんでもハッシュ値が激変して確実に検出できるんだよ！'
+            },
+            q2_8: {
+                '開始時刻 3 分 ／ 終了時刻 6 分 ／ 待ち時間 0 分': '前の客2が会計を終えるのは9分だよ！3分に到着してもレジが埋まっているから、9分まで待たないといけないよ。',
+                '開始時刻 6 分 ／ 終了時刻 9 分 ／ 待ち時間 3 分': '前客2の終了時刻9分より前に始めてしまっているよ。開始時刻は max(到着3, 前終了9) ＝ 9分だよ！',
+                '開始時刻 9 分 ／ 終了時刻 12 分 ／ 待ち時間 9 分': '開始9分・終了12分は正解！でも待ち時間は「開始9 − 到着3 ＝ 6分」だよ。到着時刻3分を引くのを忘れないで。'
+            },
+            q2_10: {
+                'レジ1 ／ 開始 7 分・終了 11 分・待ち時間 2 分': '客3までの終了時刻を比べると、レジ1は7分空き・レジ2は6分空き！早く空くレジ2へ案内されるよ。',
+                'レジ2 ／ 開始 5 分・終了 9 分・待ち時間 0 分': 'レジ2選びは正解！でもレジ2が空くのは6分だから、到着5分にはまだ始められないよ（待ち時間1分）。',
+                'レジ1 ／ 開始 6 分・終了 10 分・待ち時間 1 分': '時間計算(6分開始・10分終了・待ち1分)は合っているけど、6分で空くのはレジ1ではなくレジ2だよ！'
+            },
+            q2_12: {
+                'レジ1：75.0%（9分/12分） ／ レジ2：100.0%（12分/12分）': 'レジ1とレジ2の稼働時間がちょうど入れ替わっているよ！客1・3・5・6がレジ1で計12分だよ。',
+                'レジ1：100.0%（12分/12分） ／ レジ2：50.0%（6分/12分）': 'レジ1は正解！でもレジ2は客2(5分)+客4(4分)=9分稼働しているので 9÷12＝75.0% だよ。',
+                'レジ1：87.5%（10.5分/12分） ／ レジ2：87.5%（10.5分/12分）': '2台の合計稼働時間(21分)を単純に平均してしまっているよ。窓口ごとの稼働率を別々に計算しよう。'
+            },
+            q2_14: {
+                '乱数を使えば来客する生徒の氏名や注文メニューを1週間前から100%正確に予言できるようになるから。': 'シミュレーションは個別の未来予言ではなく、ばらつきを含めた平均待ち時間や混雑リスクの傾向を見るものだよ！',
+                '乱数を入れると計算手順が単純化され、レジ2台の稼働率を常に100%ちょうどへ固定できるから。': '乱数を使うのは現実のランダム変動を再現するため。稼働率を100%に固定できるわけではないよ。',
+                '手計算の表トレースでは待ち時間を1分単位でしか計算できず、乱数を使わないと足し算ができないから。': '手計算でも小数・秒単位の足し算はできるよ。乱数の役割は「不確実な来店タイミングの試行をたくさん再現する」ことだよ。'
+            },
+            q3_4: {
+                'k = 1 ／ shuryo = 13 分 ／ taiki = 11 分 ／ pay = 500 円': 'Finish=[6, 6]の同値時は「小さい番号優先(<)」なので k=0 が選ばれるよ！しかもtaiki=11(>10)だから割引で450円だよ。',
+                'k = 0 ／ shuryo = 9 分 ／ taiki = 7 分 ／ pay = 500 円': '前の注文0が6分に終わるから開始は6分！調理7分を足すと6+7=13分、taiki=13-2=11分(>10)で50円引きだよ。',
+                'k = 0 ／ shuryo = 13 分 ／ taiki = 9 分 ／ pay = 450 円': 'k=0・shuryo=13・pay=450は正解！でも待ち時間は到着2分を引くから taiki = 13 - 2 = 11分だよ（4分引くミスに注意）。'
+            },
+            q3_5: {
+                '正常版：最大11分・遅延1件・売上2,200円 ／ >=10版：遅延1件・売上2,200円': '正常版は正解！でも最後の注文5がちょうど所要10分だから、「>=10」に変えると注文5も遅延になって50円引きが1件増えるよ！',
+                '正常版：最大10分・遅延0件・売上2,250円 ／ >=10版：遅延1件・売上2,200円': '注文2の所要時間が11分(>10)なので正常版でも遅延が1件発生して売上は2,200円だよ！',
+                '正常版：最大13分・遅延2件・売上2,150円 ／ >=10版：遅延3件・売上2,100円': '最大所要時間は注文2の11分だよ（終了時刻13分と到着2分の引き算を忘れないでね）。'
+            },
+            q3_7: {
+                'taiki': 'taikiはループ内の「直近の最後の注文」の値だけだよ。全注文の中での最大所要時間max_tを返そう！',
+                'shuryo': 'shuryoは終了時刻そのものであって所要時間ではないよ。後の判定「10分以下か」に合わないよ。',
+                'M': 'Mは窓口（レジ・コンロ）の台数だよ。所要時間を返す変数ではないので判定に使えないよ。'
+            }
         }
+    };
+
+    function getCustomElimReason(q, optText) {
+        if (!q || !cfg || !cfg.volId) return '';
+        const volMap = CUSTOM_ELIM_BY_VOL[cfg.volId];
+        if (!volMap) return '';
+        const qMap = volMap[q.id];
+        if (!qMap) return '';
+        const key = String(optText || '').trim();
+        if (!key) return '';
+        if (Object.prototype.hasOwnProperty.call(qMap, key)) return qMap[key];
+        const norm = key.replace(/\s+/g, ' ');
+        for (const k of Object.keys(qMap)) {
+            if (k.replace(/\s+/g, ' ') === norm) return qMap[k];
+        }
+        return '';
+    }
+
+    function hasCustomElimReason(q, optText) {
+        return Boolean(getCustomElimReason(q, optText));
+    }
+
+    function buildElimReason(q, sh, wIdx, revealAnswer = false) {
         const optText = String((sh && sh.opts && sh.opts[wIdx]) || '').trim();
+        // 0) v7.0 難問42問ピンポイント専用解説（ランダムシャッフル完全対応・最優先）
+        const customReason = getCustomElimReason(q, optText);
+        if (customReason) {
+            return sanitizeElimReason(customReason, q, sh, revealAnswer);
+        }
+        if (q && q.elimReasons && !Array.isArray(q.elimReasons) && typeof q.elimReasons === 'object' && q.elimReasons[optText]) {
+            return sanitizeElimReason(q.elimReasons[optText], q, sh, revealAnswer);
+        }
+        if (Array.isArray(q.elimReasons) && q.elimReasons[wIdx]) {
+            return sanitizeElimReason(q.elimReasons[wIdx], q, sh, revealAnswer);
+        }
         const correctText = String((sh && sh.opts && sh.ansList && sh.opts[sh.ansList[0]]) || '').trim();
         const hayQ = `${q.unit || ''} ${q.prompt || ''} ${q.explain || ''}`;
 
@@ -3161,7 +3433,7 @@
                 wrongIdx = chosen;
             }
             if (wrongIdx >= 0 && sh.opts && sh.opts[wrongIdx] !== undefined) {
-                const reason = buildElimReason(q, sh, wrongIdx);
+                const reason = buildElimReason(q, sh, wrongIdx, true);
                 trapHtml = `<div class="exp-step-trap"><div class="exp-step-tag trap">⚠️ あなたが選んだ誤答のワナ</div><div class="exp-step-body">${escapeHtml(reason)}</div></div>`;
             }
         }
@@ -3341,10 +3613,12 @@
                 }));
             }
             // v6.0 機能2：全選択肢（正解＋全ハズレ）完全解剖テーブル
-            if (!card.querySelector('.anatomy-wrap')) {
+            if (!card.querySelector('.anatomy-wrap') && !card.dataset.toolsDocked) {
                 const anchorA = card.querySelector('.miss-tag-row') || card.querySelector('.mini-quiz-wrap') || card.querySelector('.deep-why-wrap') || card.querySelector('.moya-check-row') || expEl;
                 anchorA.insertAdjacentElement('afterend', createAllChoiceAnatomyWidget(q, sh));
             }
+            // v7.0 方向性A：解説後の縦積みツールボタンを1行ツール棚へ集約
+            organizeExpToolsDock(card, ['.anatomy-wrap', '.deep-why-wrap', '.mini-quiz-wrap'], card.querySelector('.miss-tag-row') || card.querySelector('.moya-check-row') || expEl);
         });
         // v3.0 機能3：a・b正誤問題 / v4.0 機能2：選択肢の違い強調 / v4.0 機能3：3ステップ思考レシピ / v6.0 機能4：双方向リンク
         document.querySelectorAll('#questions-list .q-card[data-qid]').forEach((card) => {
@@ -3405,12 +3679,12 @@
                 card.appendChild(createMissTagRow(d.q, () => refreshMissStrategyCard(res)));
             }
             // v6.0 機能2：全選択肢（正解＋全ハズレ）完全解剖テーブル
-            if (!card.querySelector('.anatomy-wrap')) {
+            if (!card.querySelector('.anatomy-wrap') && !card.dataset.toolsDocked) {
                 const shA = cfg.state.shuffledMap && cfg.state.shuffledMap[d.q.id];
                 if (shA) card.appendChild(createAllChoiceAnatomyWidget(d.q, shA));
             }
             // v5.0 機能4：結果画面「ここが証拠！」図表・DNCLインライン覗き見
-            if (!card.querySelector('.ev-peek-wrap')) {
+            if (!card.querySelector('.ev-peek-wrap') && !card.dataset.toolsDocked) {
                 const expAnchor = card.querySelector('.detail-exp') || card;
                 if (expAnchor && expAnchor !== card) {
                     expAnchor.insertAdjacentElement('afterend', createEvidencePeekWidget(d));
@@ -3418,6 +3692,8 @@
                     card.appendChild(createEvidencePeekWidget(d));
                 }
             }
+            // v7.0 方向性A：結果画面の縦積みツールボタンも1行ツール棚へ集約
+            organizeExpToolsDock(card, ['.ev-peek-wrap', '.anatomy-wrap', '.deep-why-wrap', '.mini-quiz-wrap'], card.querySelector('.miss-tag-row') || card.querySelector('.moya-check-row') || card.querySelector('.detail-exp'));
         });
     }
 
@@ -4554,7 +4830,10 @@
                     <button type="button" class="btn-course-preset" data-preset="normal">🎯 標準演習</button>
                     <button type="button" class="btn-course-preset gachi" data-preset="gachi">🔥 本番ガチ60分</button>
                 </div>
-                <button type="button" id="btn-trap-mark-toggle" class="btn-trap-toggle">⚡ 引っかけ語: OFF</button>
+                <div class="course-preset-right">
+                    <button type="button" id="btn-trap-mark-toggle" class="btn-trap-toggle">⚡ 引っかけ語: OFF</button>
+                    <button type="button" id="btn-open-tour" class="btn-tour-open" title="最初の10秒ガイドをもう一度見る">❓ 使い方</button>
+                </div>
             `;
             tabsBar.parentElement.insertBefore(bar, tabsBar);
             bar.querySelectorAll('.btn-course-preset').forEach((btn) => {
@@ -4568,6 +4847,13 @@
                     boostState.trapMarkOn = !boostState.trapMarkOn;
                     document.querySelectorAll('#questions-list .q-card[data-qid]').forEach(applyTrapWordHighlight);
                     syncCoursePresetBarUI();
+                });
+            }
+            const tourBtn = bar.querySelector('#btn-open-tour');
+            if (tourBtn) {
+                tourBtn.addEventListener('click', () => {
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    openBoostTourModal(0);
                 });
             }
         }
@@ -5211,10 +5497,12 @@
                 const firstExp = String(q.explain || '').split(/(?<=。)/)[0] || String(q.explain || '');
                 const rowsHtml = sh.opts.map((opt, idx) => {
                     const isAns = Array.isArray(sh.ansList) && sh.ansList.includes(idx);
-                    const reason = isAns ? firstExp : buildElimReason(q, sh, idx);
+                    const isCustom = !isAns && hasCustomElimReason(q, opt);
+                    const reason = isAns ? firstExp : buildElimReason(q, sh, idx, true);
+                    const customTag = isCustom ? '<span class="anatomy-custom-tag">✨ 専用解説</span>' : '';
                     return `
-                        <div class="anatomy-row ${isAns ? 'ok' : 'ng'}">
-                            <div class="anatomy-opt"><span class="anatomy-badge">${isAns ? '⭕ 正解' : '❌ ×'}</span><span class="anatomy-mark">${marks[idx] || idx}</span>${escapeHtml(opt)}</div>
+                        <div class="anatomy-row ${isAns ? 'ok' : 'ng'}${isCustom ? ' is-custom' : ''}">
+                            <div class="anatomy-opt"><span class="anatomy-badge">${isAns ? '⭕ 正解' : '❌ ×'}</span><span class="anatomy-mark">${marks[idx] || idx}</span>${customTag}${escapeHtml(opt)}</div>
                             <div class="anatomy-reason">${escapeHtml(reason)}</div>
                         </div>
                     `;
@@ -5416,6 +5704,173 @@
         `;
     }
 
+    // ========================================================================
+    // 🧹 v7.0 方向性A：UIダイエット（1行ツール棚）＆ 初見10秒 3ステップ・チュートリアル
+    // ========================================================================
+    function organizeExpToolsDock(container, selectors, anchorEl) {
+        if (!container || container.dataset.toolsDocked === '1' || container.querySelector('.exp-tools-dock')) return;
+        const found = [];
+        selectors.forEach((sel) => {
+            const w = container.querySelector(sel);
+            if (!w) return;
+            const btn = w.querySelector(':scope > button');
+            const panel = w.querySelector(':scope > div');
+            if (!btn || !panel) {
+                w.remove();
+                return;
+            }
+            found.push({ w, btn, panel });
+        });
+        if (!found.length) return;
+        const dock = document.createElement('div');
+        dock.className = 'exp-tools-dock';
+        dock.dataset.docked = '1';
+        const bar = document.createElement('div');
+        bar.className = 'exp-tools-bar';
+        const panels = document.createElement('div');
+        panels.className = 'exp-tools-panels';
+        found.forEach(({ w, btn, panel }) => {
+            bar.appendChild(btn);
+            panels.appendChild(panel);
+            w.remove();
+        });
+        dock.appendChild(bar);
+        dock.appendChild(panels);
+        if (anchorEl && anchorEl.parentElement === container) {
+            anchorEl.insertAdjacentElement('afterend', dock);
+        } else {
+            container.appendChild(dock);
+        }
+        container.dataset.toolsDocked = '1';
+    }
+
+    const TOUR_SLIDES = [
+        {
+            icon: '🐣',
+            step: 'STEP 1 / 3',
+            title: 'まずは「学習コース」を1タップで選ぼう！',
+            body: '上部のバーで <strong>🐣 とことん理解</strong>（時間無制限・ガイド全部ON）／ <strong>🎯 標準演習</strong> ／ <strong>🔥 本番ガチ60分</strong> をいつでも切り替えられます。最初は迷ったら「とことん理解」がおすすめ！',
+            tags: ['時間無制限で安心', 'いつでも切替OK', '引っかけ語マーカー']
+        },
+        {
+            icon: '🔍',
+            step: 'STEP 2 / 3',
+            title: '長文＆コードは「押せる・光る・動く」で攻略！',
+            body: '問題カードを押すと、左側の対応する<strong>図表や表がふんわり点灯</strong>！青い下線の用語はタップで辞書表示、図表は<strong>🔍 拡大</strong>、第3問は<strong>DNCLライブトレース＆8種ミニ実験室</strong>で手を動かして納得できます。',
+            tags: ['図表が自動点灯', '青線タップで用語解説', 'ミニ実験室8種']
+        },
+        {
+            icon: '🧰',
+            step: 'STEP 3 / 3',
+            title: '答え合わせ後は「1行ツール棚」から深掘り！',
+            body: '解説の下にある横並びボタンから、<strong>全選択肢○×解剖（難問42問は全ハズレ専用解説✨）</strong>・推しキャラ先生の<strong>「なぜ？」</strong>・<strong>10秒確認クイズ</strong>がスッキリ開けます。',
+            tags: ['全ハズレ専用解説', '1行でスッキリ表示', '❓使い方で再表示OK']
+        }
+    ];
+    let tourStepIdx = 0;
+
+    function ensureBoostTourModal() {
+        let modal = $('boost-tour-modal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'boost-tour-modal';
+        modal.className = 'boost-tour-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', '10秒でわかる予想模試の使い方');
+        modal.innerHTML = `
+            <div class="boost-tour-card">
+                <div class="tour-head">
+                    <span class="tour-step-pill" id="tour-step-pill">STEP 1 / 3</span>
+                    <button type="button" class="tour-skip-btn" id="btn-tour-skip">スキップ ×</button>
+                </div>
+                <div class="tour-icon" id="tour-icon">🐣</div>
+                <h3 class="tour-title" id="tour-title"></h3>
+                <p class="tour-body" id="tour-body"></p>
+                <div class="tour-tags" id="tour-tags"></div>
+                <div class="tour-dots" id="tour-dots"></div>
+                <div class="tour-actions">
+                    <button type="button" class="tour-btn ghost" id="btn-tour-prev">◀ 戻る</button>
+                    <button type="button" class="tour-btn primary" id="btn-tour-next">次へ ▶</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeBoostTourModal(true);
+        });
+        const skipBtn = modal.querySelector('#btn-tour-skip');
+        const prevBtn = modal.querySelector('#btn-tour-prev');
+        const nextBtn = modal.querySelector('#btn-tour-next');
+        if (skipBtn) skipBtn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            closeBoostTourModal(true);
+        });
+        if (prevBtn) prevBtn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            if (tourStepIdx > 0) {
+                tourStepIdx -= 1;
+                renderBoostTourSlide();
+            }
+        });
+        if (nextBtn) nextBtn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            if (tourStepIdx < TOUR_SLIDES.length - 1) {
+                tourStepIdx += 1;
+                renderBoostTourSlide();
+            } else {
+                closeBoostTourModal(true);
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.classList.contains('show')) {
+                closeBoostTourModal(true);
+            }
+        });
+        return modal;
+    }
+
+    function renderBoostTourSlide() {
+        const s = TOUR_SLIDES[tourStepIdx] || TOUR_SLIDES[0];
+        const pill = $('tour-step-pill');
+        const icon = $('tour-icon');
+        const title = $('tour-title');
+        const body = $('tour-body');
+        const tags = $('tour-tags');
+        const dots = $('tour-dots');
+        const prevBtn = $('btn-tour-prev');
+        const nextBtn = $('btn-tour-next');
+        if (pill) pill.textContent = s.step;
+        if (icon) icon.textContent = s.icon;
+        if (title) title.textContent = s.title;
+        if (body) body.innerHTML = s.body;
+        if (tags) tags.innerHTML = s.tags.map((t) => `<span class="tour-tag">${escapeHtml(t)}</span>`).join('');
+        if (dots) {
+            dots.innerHTML = TOUR_SLIDES.map((_, i) => `<span class="tour-dot ${i === tourStepIdx ? 'active' : ''}"></span>`).join('');
+        }
+        if (prevBtn) prevBtn.disabled = tourStepIdx === 0;
+        if (nextBtn) nextBtn.textContent = tourStepIdx === TOUR_SLIDES.length - 1 ? '🚀 さあ始めよう！' : '次へ ▶';
+    }
+
+    function openBoostTourModal(startIdx = 0) {
+        tourStepIdx = Math.max(0, Math.min(TOUR_SLIDES.length - 1, Number(startIdx) || 0));
+        const modal = ensureBoostTourModal();
+        renderBoostTourSlide();
+        modal.classList.add('show');
+    }
+
+    function closeBoostTourModal(markDone = true) {
+        const modal = $('boost-tour-modal');
+        if (modal) modal.classList.remove('show');
+        if (markDone) {
+            const st = loadStore();
+            if (!st.tourDone) {
+                st.tourDone = true;
+                saveStore(st);
+            }
+        }
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -5433,6 +5888,7 @@
             closeGlossaryPop();
             stopInlineTraceAuto();
             closeVisualZoom();
+            closeBoostTourModal(false);
             hideDirPill();
             renderExamTsumiGear();
             hideCheer();
@@ -5486,6 +5942,11 @@
             if (autoSingleGuide) {
                 setTimeout(() => applyGuideModeState(true, true), 0);
             }
+            setTimeout(() => {
+                if (boostState.inExam && !boostState.gachiMode && !loadStore().tourDone) {
+                    openBoostTourModal(0);
+                }
+            }, 90);
         },
 
         isGuideMode() {
@@ -5558,6 +6019,7 @@
             closeGlossaryPop();
             stopInlineTraceAuto();
             closeVisualZoom();
+            closeBoostTourModal(false);
             hideDirPill();
             recordChapterStats(res);
             renderExamTsumiGear();

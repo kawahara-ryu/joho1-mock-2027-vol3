@@ -3238,3 +3238,239 @@ body.boost-gachi-mode .boost-dir-pill { display: none !important; }
 @media (max-width: 640px) {
     .radar-chips { min-width: 0; width: 100%; }
 }
+
+/* ========================================================================
+   🧹✨ v7.0 方向性A（1行ツール棚＆10秒チュートリアル）＋ 方向性D（専用解説タグ）
+   ======================================================================== */
+.course-preset-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.btn-tour-open {
+    background: rgba(56, 189, 248, 0.16);
+    color: #BAE6FD;
+    border: 1.5px solid rgba(56, 189, 248, 0.65);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.73rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+.btn-tour-open:hover {
+    background: rgba(56, 189, 248, 0.30);
+    color: #FEF08A;
+}
+
+/* 1行ツール棚（解説後の縦積みボタンを横並びに集約） */
+.exp-tools-dock {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.exp-tools-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.exp-tools-bar > button {
+    margin: 0;
+    padding: 5px 10px;
+    font-size: 0.73rem;
+    line-height: 1.25;
+    width: auto;
+    max-width: 100%;
+    white-space: nowrap;
+}
+.exp-tools-panels {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.exp-tools-panels > .anatomy-box,
+.exp-tools-panels > .deep-why-box,
+.exp-tools-panels > .mini-quiz-box,
+.exp-tools-panels > .ev-peek-box {
+    margin-top: 0;
+}
+
+/* 専用解説タグ（方向性D：難問42問の全ハズレ肢に付与） */
+.anatomy-row.is-custom {
+    border-left-color: #F472B6;
+    background: rgba(236, 72, 153, 0.11);
+}
+.anatomy-custom-tag {
+    display: inline-block;
+    margin-right: 5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 900;
+    color: #FDF2F8;
+    background: linear-gradient(135deg, #EC4899, #8B5CF6);
+    vertical-align: middle;
+}
+
+/* 初見10秒 3ステップ・チュートリアルモーダル */
+.boost-tour-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 950;
+    background: rgba(2, 6, 23, 0.76);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+.boost-tour-modal.show {
+    display: flex;
+}
+.boost-tour-card {
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(160deg, #0F172A 0%, #1E293B 100%);
+    border: 2px solid #38BDF8;
+    border-radius: 16px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(56, 189, 248, 0.18);
+    color: #F8FAFC;
+    box-sizing: border-box;
+}
+.tour-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.tour-step-pill {
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: #0F172A;
+    background: #FACC15;
+    border-radius: 999px;
+    padding: 3px 10px;
+    letter-spacing: 0.04em;
+}
+.tour-skip-btn {
+    background: transparent;
+    color: #94A3B8;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+}
+.tour-skip-btn:hover {
+    color: #F8FAFC;
+    border-color: #CBD5E1;
+}
+.tour-icon {
+    font-size: 2.3rem;
+    text-align: center;
+    margin: 4px 0 6px;
+}
+.tour-title {
+    margin: 0 0 8px;
+    font-size: 1.02rem;
+    font-weight: 900;
+    color: #FEF08A;
+    text-align: center;
+    line-height: 1.4;
+}
+.tour-body {
+    margin: 0 0 12px;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: #E2E8F0;
+}
+.tour-body strong {
+    color: #7DD3FC;
+}
+.tour-tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.tour-tag {
+    font-size: 0.69rem;
+    font-weight: 800;
+    color: #BAE6FD;
+    background: rgba(14, 116, 144, 0.28);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 999px;
+    padding: 2px 9px;
+}
+.tour-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.tour-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.45);
+}
+.tour-dot.active {
+    width: 24px;
+    background: #FACC15;
+}
+.tour-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.tour-btn {
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 0.82rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    border: 1.5px solid transparent;
+}
+.tour-btn.ghost {
+    background: rgba(30, 41, 59, 0.85);
+    color: #CBD5E1;
+    border-color: #475569;
+}
+.tour-btn.ghost:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+.tour-btn.primary {
+    flex: 1;
+    background: linear-gradient(135deg, #0284C7, #4F46E5);
+    color: #FEF08A;
+    border-color: #38BDF8;
+}
+
+@media (max-width: 640px) {
+    .exp-tools-bar {
+        gap: 5px;
+    }
+    .exp-tools-bar > button {
+        white-space: normal;
+        text-align: left;
+        font-size: 0.71rem;
+        padding: 5px 8px;
+    }
+    .course-preset-right {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
