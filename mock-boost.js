@@ -477,7 +477,8 @@
             moyaBank: {},
             missTags: {},
             chapterStats: {},
-            tourDone: false
+            tourDone: false,
+            infMastery: {}
         };
     }
 
@@ -494,7 +495,8 @@
                 moyaBank: parsed.moyaBank || {},
                 missTags: parsed.missTags || {},
                 chapterStats: parsed.chapterStats || {},
-                tourDone: Boolean(parsed.tourDone)
+                tourDone: Boolean(parsed.tourDone),
+                infMastery: parsed.infMastery || {}
             });
         } catch (_) {
             return defaultStore();
@@ -1122,9 +1124,13 @@
             </div>
         ` : '';
 
+        const infBannerHtml = buildInfTitleBannerHtml(store);
+        const rxTitleHtml = buildPrescriptionCardHtml(null, 'title');
+
         hub.innerHTML = `
             ${revengeHtml}
             ${moyaHtml}
+            ${rxTitleHtml}
             ${buildChapterRadarCardHtml(true)}
             <div class="boost-guide-banner" id="boost-guide-launch-box">
                 <div class="boost-guide-info">
@@ -1171,7 +1177,17 @@
                     <p class="boost-gacha-note">10問ごとの節目にドット絵液晶で脱力進化応援（本番同様に静かにしたい時は「ガチ集中OFF」へ！）</p>
                 </div>
             </div>
+            ${infBannerHtml}
         `;
+
+        const infOpenBtn = $('btn-open-inf-title');
+        if (infOpenBtn) {
+            infOpenBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                openInfDrillModal(pickRecommendedInfTopicId());
+            });
+        }
+        bindPrescriptionEvents(hub);
 
         const revBtn = $('btn-start-revenge');
         if (revBtn) revBtn.addEventListener('click', startRevengeDrill);
@@ -2690,6 +2706,7 @@
                     <h4>⏱️ 大問別ラップタイム ＆ ペースメーカー診断</h4>
                     <div class="lap-list">${lapItemsHtml}</div>
                     <div class="mbti-tip">${escapeHtml(paceMsg)}</div>
+                    ${buildPaceCoachBoxHtml(res)}
                 </div>
 
                 <!-- 機能5：やらかし病名診断 -->
@@ -2724,10 +2741,12 @@
             </div>
             ${buildResultMoyaBannerHtml()}
             <div class="boost-card purple" id="boost-miss-strategy-card"></div>
+            ${buildPrescriptionCardHtml(res, 'res')}
             ${buildChapterRadarCardHtml(false)}
         `;
 
         refreshMissStrategyCard(res);
+        bindPrescriptionEvents(stack);
 
         const resMoyaBtn = $('btn-start-moya-drill-res');
         if (resMoyaBtn) resMoyaBtn.addEventListener('click', startMoyaDrill);
@@ -3619,6 +3638,8 @@
             }
             // v7.0 方向性A：解説後の縦積みツールボタンを1行ツール棚へ集約
             organizeExpToolsDock(card, ['.anatomy-wrap', '.deep-why-wrap', '.mini-quiz-wrap'], card.querySelector('.miss-tag-row') || card.querySelector('.moya-check-row') || expEl);
+            // v8.0 ルートA：無限類題リベンジボタンを1行ツール棚へ追加
+            attachInfRevengeBtn(card, q);
         });
         // v3.0 機能3：a・b正誤問題 / v4.0 機能2：選択肢の違い強調 / v4.0 機能3：3ステップ思考レシピ / v6.0 機能4：双方向リンク
         document.querySelectorAll('#questions-list .q-card[data-qid]').forEach((card) => {
@@ -3694,6 +3715,8 @@
             }
             // v7.0 方向性A：結果画面の縦積みツールボタンも1行ツール棚へ集約
             organizeExpToolsDock(card, ['.ev-peek-wrap', '.anatomy-wrap', '.deep-why-wrap', '.mini-quiz-wrap'], card.querySelector('.miss-tag-row') || card.querySelector('.moya-check-row') || card.querySelector('.detail-exp'));
+            // v8.0 ルートA：無限類題リベンジボタンを結果画面の1行ツール棚へも追加
+            attachInfRevengeBtn(card, d.q);
         });
     }
 
@@ -5871,6 +5894,884 @@
         }
     }
 
+    // ========================================================================
+    // ♾️🧭 v8.0 ルートA：無限パラメータ類題ジェネレータ（10単元）
+    //                  ＋ 公開69本「今日の5分処方箋」＆ 60分ペース配分コーチ
+    // ========================================================================
+    function rPick(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function rInt(min, max) {
+        return min + Math.floor(Math.random() * (max - min + 1));
+    }
+
+    function fmtNum(n) {
+        return Number(n).toLocaleString('ja-JP');
+    }
+
+    function buildUnique4Choices(correctStr, decoyList) {
+        const uniq = [correctStr];
+        const seen = new Set([correctStr]);
+        for (const d of decoyList) {
+            const s = String(d || '').trim();
+            if (!s || seen.has(s)) continue;
+            seen.add(s);
+            uniq.push(s);
+            if (uniq.length === 4) break;
+        }
+        // 万一4択未満になった場合の安全補完
+        let pad = 1;
+        while (uniq.length < 4) {
+            const cand = `${correctStr}（別解案${pad++}）`;
+            if (!seen.has(cand)) {
+                seen.add(cand);
+                uniq.push(cand);
+            }
+        }
+        // Fisher-Yatesシャッフル
+        for (let i = uniq.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [uniq[i], uniq[j]] = [uniq[j], uniq[i]];
+        }
+        return { opts: uniq, ansIdx: uniq.indexOf(correctStr) };
+    }
+
+    const INF_TOPICS = [
+        {
+            id: 'pcm',
+            ch: 'ch3',
+            icon: '🎧',
+            name: 'PCM音声',
+            keys: ['PCM', '標本化', '量子化', 'モノラル', 'ステレオ', '音のデジタル'],
+            gen() {
+                const hz = rPick([10000, 16000, 20000, 24000, 32000, 40000]);
+                const bits = rPick([8, 16, 24]);
+                const ch = rPick([1, 2]);
+                const sec = rPick([5, 10, 15, 20]);
+                const chLabel = ch === 2 ? 'ステレオ(2ch)' : 'モノラル(1ch)';
+                const totalBits = hz * bits * ch * sec;
+                const kb = totalBits / 8 / 1000;
+                const ans = `${fmtNum(kb)} KB`;
+                const chErr = ch === 2 ? kb / 2 : kb * 2;
+                const bitErr = bits === 8 ? kb * 2 : kb / 2;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `${fmtNum(kb * 8)} KB`,
+                    `${fmtNum(chErr)} KB`,
+                    `${fmtNum(bitErr)} KB`,
+                    `${fmtNum(kb * 2)} KB`,
+                    `${fmtNum(Math.max(10, Math.round(kb / 4)))} KB`
+                ]);
+                return {
+                    qHtml: `標本化周波数 <strong>${fmtNum(hz)} Hz</strong>・量子化ビット数 <strong>${bits} bit</strong>・<strong>${chLabel}</strong> で <strong>${sec} 秒</strong> 録音した非圧縮音声のデータ量は？（1 KB = 1,000 B）`,
+                    opts,
+                    ansIdx,
+                    explain: `${fmtNum(hz)} × ${bits} bit × ${ch} ch × ${sec} 秒 = ${fmtNum(totalBits)} bit。バイト変換で <strong>÷8</strong> すると ${fmtNum(totalBits / 8)} B = <strong>${ans}</strong>！（「÷8忘れ」の ${fmtNum(kb * 8)} KB や ch数の掛け違いに注意！）`
+                };
+            }
+        },
+        {
+            id: 'image_video',
+            ch: 'ch3',
+            icon: '🎬',
+            name: '画像・動画',
+            keys: ['動画データ', 'フルカラー', '色深度', 'fps', 'フレーム', '画素', '画像のデジタル'],
+            gen() {
+                if (Math.random() < 0.5) {
+                    const [w, h] = rPick([[800, 600], [1000, 600], [1000, 800], [1200, 500], [500, 400], [1000, 500]]);
+                    const bp = rPick([1, 3]);
+                    const bits = bp * 8;
+                    const kb = (w * h * bp) / 1000;
+                    const ans = `${fmtNum(kb)} KB`;
+                    const altBp = bp === 3 ? kb / 3 : kb * 3;
+                    const { opts, ansIdx } = buildUnique4Choices(ans, [
+                        `${fmtNum(kb * 8)} KB`,
+                        `${fmtNum(altBp)} KB`,
+                        `${fmtNum(kb * 2)} KB`,
+                        `${fmtNum(kb / 2)} KB`
+                    ]);
+                    return {
+                        qHtml: `解像度 <strong>${fmtNum(w)} × ${fmtNum(h)} 画素</strong>・色深度 <strong>${bits} bit（${bp} B）</strong> の非圧縮静止画1枚のデータ量は？（1 KB = 1,000 B）`,
+                        opts,
+                        ansIdx,
+                        explain: `${fmtNum(w)} × ${fmtNum(h)} = ${fmtNum(w * h)} 画素。${bits} bit = ${bp} B なので、${fmtNum(w * h)} × ${bp} B = ${fmtNum(w * h * bp)} B = <strong>${ans}</strong>！（bitのまま掛けた「÷8忘れ」${fmtNum(kb * 8)} KB に注意！）`
+                    };
+                }
+                const [w, h] = rPick([[500, 400], [1000, 500], [800, 500]]);
+                const fps = rPick([10, 20, 30]);
+                const sec = rPick([5, 10]);
+                const frameB = w * h * 3;
+                const mb = (frameB * fps * sec) / 1000000;
+                const ans = `${fmtNum(mb)} MB`;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `${fmtNum(mb * 8)} MB`,
+                    `${fmtNum(mb / 3)} MB`,
+                    `${fmtNum(mb / fps)} MB`,
+                    `${fmtNum(mb / sec)} MB`,
+                    `${fmtNum(mb * 2)} MB`
+                ]);
+                return {
+                    qHtml: `<strong>${fmtNum(w)} × ${fmtNum(h)} 画素</strong>・フルカラー（<strong>24 bit = 3 B</strong>）・<strong>${fps} fps</strong>・<strong>${sec} 秒</strong> の非圧縮動画のデータ量は？（1 MB = 1,000,000 B）`,
+                    opts,
+                    ansIdx,
+                    explain: `1フレーム = ${fmtNum(w)} × ${fmtNum(h)} × 3 B = ${fmtNum(frameB)} B。全フレーム = ${fps} × ${sec} = ${fps * sec} 枚。掛け合わせて ÷1,000,000 で <strong>${ans}</strong>！`
+                };
+            }
+        },
+        {
+            id: 'huffman_fixed',
+            ch: 'ch3',
+            icon: '🌲',
+            name: 'ハフマン・固定長',
+            keys: ['ハフマン', '固定長', '可変長', '接頭語'],
+            gen() {
+                if (Math.random() < 0.45) {
+                    const types = rPick([5, 6, 7, 9, 12, 15, 17, 25, 33, 50, 65]);
+                    const minBit = Math.ceil(Math.log2(types));
+                    const len = rPick([10, 20, 40, 50, 100]);
+                    const total = len * minBit;
+                    const ans = `${minBit} bit ／ ${fmtNum(total)} bit`;
+                    const { opts, ansIdx } = buildUnique4Choices(ans, [
+                        `${minBit - 1} bit ／ ${fmtNum(len * (minBit - 1))} bit`,
+                        `${minBit + 1} bit ／ ${fmtNum(len * (minBit + 1))} bit`,
+                        `${minBit} bit ／ ${fmtNum(len * (minBit + 1))} bit`,
+                        `${minBit + 2} bit ／ ${fmtNum(len * (minBit + 2))} bit`
+                    ]);
+                    return {
+                        qHtml: `<strong>${types} 種類</strong> の文字を区別できる最小の固定長符号の1文字ビット数と、<strong>${len} 文字</strong> 分の総ビット数は？`,
+                        opts,
+                        ansIdx,
+                        explain: `2^${minBit - 1} = ${Math.pow(2, minBit - 1)} &lt; ${types} &lt;= 2^${minBit} = ${Math.pow(2, minBit)} より最小は <strong>${minBit} bit</strong>。${len} 文字分は ${len} × ${minBit} = <strong>${fmtNum(total)} bit</strong>！`
+                    };
+                }
+                const cA = rPick([40, 45, 50, 55]);
+                const cB = rPick([20, 25, 30]);
+                const rem = 100 - cA - cB;
+                const cC = Math.ceil(rem / 2 / 5) * 5;
+                const cD = rem - cC;
+                const huff = 1 * cA + 2 * cB + 3 * cC + 3 * cD;
+                const fixed = 2 * 100;
+                const saved = fixed - huff;
+                const ans = `総 ${huff} bit ／ ${saved} bit 削減`;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `総 ${huff + 15} bit ／ ${saved - 15} bit 削減`,
+                    `総 ${huff} bit ／ ${saved + 100} bit 削減`,
+                    `総 ${huff + 25} bit ／ ${Math.max(5, saved - 25)} bit 削減`,
+                    `総 ${huff - 10} bit ／ ${saved + 10} bit 削減`
+                ]);
+                return {
+                    qHtml: `4文字（計100文字）にハフマン符号 <code>A:0(1bit)</code>・<code>B:10(2bit)</code>・<code>C:110(3bit)</code>・<code>D:111(3bit)</code> を割り当てた。出現数が <strong>A=${cA}, B=${cB}, C=${cC}, D=${cD}</strong> のとき、総ビット数と固定長2bit比の削減量は？`,
+                    opts,
+                    ansIdx,
+                    explain: `ハフマン総数 = 1×${cA} + 2×${cB} + 3×${cC} + 3×${cD} = <strong>${huff} bit</strong>。固定長(2bit)は 2×100 = 200 bit なので、200 − ${huff} = <strong>${saved} bit 削減</strong>！`
+                };
+            }
+        },
+        {
+            id: 'twos_comp',
+            ch: 'ch3',
+            icon: '🔢',
+            name: '2の補数・進数',
+            keys: ['補数', '2進数', '16進数', '基数'],
+            gen() {
+                if (Math.random() < 0.55) {
+                    const n = rInt(3, 62);
+                    const posBin = n.toString(2).padStart(8, '0');
+                    const invBin = (255 - n).toString(2).padStart(8, '0');
+                    const negBin = (256 - n).toString(2).padStart(8, '0');
+                    const signMag = (128 + n).toString(2).padStart(8, '0');
+                    const offBin = (256 - n + 1).toString(2).padStart(8, '0');
+                    const { opts, ansIdx } = buildUnique4Choices(negBin, [invBin, signMag, offBin, (254 - n).toString(2).padStart(8, '0')]);
+                    return {
+                        qHtml: `8ビットの「2の補数」表現で、<strong>+${n}（<code>${posBin}</code>）</strong> に対応する負数 <strong>−${n}</strong> のビット列はどれ？`,
+                        opts,
+                        ansIdx,
+                        explain: `手順は「全ビット反転 → +1」！<code>${posBin}</code> を反転すると <code>${invBin}</code>（これは1の補数）。そこに +1 して <strong><code>${negBin}</code></strong>！`
+                    };
+                }
+                let n = rInt(42, 253);
+                if (n % 16 === 0) n += 3;
+                const bin = n.toString(2).padStart(8, '0');
+                const binSp = `${bin.slice(0, 4)} ${bin.slice(4)}`;
+                const hex = n.toString(16).toUpperCase().padStart(2, '0');
+                const hi = hex[0], lo = hex[1];
+                const swapHex = `${lo}${hi}`;
+                const plus1 = ((n + 1) % 256).toString(16).toUpperCase().padStart(2, '0');
+                const minus16 = ((n - 16 + 256) % 256).toString(16).toUpperCase().padStart(2, '0');
+                const plus16 = ((n + 16) % 256).toString(16).toUpperCase().padStart(2, '0');
+                const { opts, ansIdx } = buildUnique4Choices(hex, [swapHex, plus1, minus16, plus16]);
+                return {
+                    qHtml: `2進数 <strong><code>${binSp}</code></strong> を16進数（2桁）に変換したものはどれ？`,
+                    opts,
+                    ansIdx,
+                    explain: `4ビットずつ区切る鉄則！上位 <code>${bin.slice(0, 4)}</code> = ${parseInt(bin.slice(0, 4), 2)}(<strong>${hi}</strong>)、下位 <code>${bin.slice(4)}</code> = ${parseInt(bin.slice(4), 2)}(<strong>${lo}</strong>) → つなげて <strong>${hex}</strong>！`
+                };
+            }
+        },
+        {
+            id: 'logic_gate',
+            ch: 'ch3',
+            icon: '⚡',
+            name: '論理回路',
+            keys: ['論理回路', '真理値', 'NOT', 'NAND', 'XOR'],
+            gen() {
+                const L = rInt(0, 1), A = rInt(0, 1), B = rInt(0, 1);
+                const t = rInt(0, 2);
+                let expr = '', xName = '', xVal = 0, yVal = 0, expText = '';
+                if (t === 0) {
+                    xVal = L ? 0 : 1;
+                    const orVal = (A || B) ? 1 : 0;
+                    yVal = (xVal && orVal) ? 1 : 0;
+                    expr = '(NOT L) AND (A OR B)';
+                    xName = 'NOT L';
+                    expText = `NOT ${L} = ${xVal}、(${A} OR ${B}) = ${orVal}。最後に AND で ${xVal} AND ${orVal} = <strong>${yVal}</strong>！`;
+                } else if (t === 1) {
+                    xVal = (A && B) ? 0 : 1;
+                    yVal = (L || xVal) ? 1 : 0;
+                    expr = 'L OR (NOT (A AND B))';
+                    xName = 'NOT (A AND B)';
+                    expText = `${A} AND ${B} = ${(A && B) ? 1 : 0} を反転して X = ${xVal}。最後に OR で ${L} OR ${xVal} = <strong>${yVal}</strong>！`;
+                } else {
+                    xVal = (L && A) ? 1 : 0;
+                    const notB = B ? 0 : 1;
+                    yVal = (xVal || notB) ? 1 : 0;
+                    expr = '(L AND A) OR (NOT B)';
+                    xName = 'L AND A';
+                    expText = `${L} AND ${A} = ${xVal}、NOT ${B} = ${notB}。最後に OR で ${xVal} OR ${notB} = <strong>${yVal}</strong>！`;
+                }
+                const ans = `X = ${xVal} ／ Y = ${yVal}`;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `X = ${xVal} ／ Y = ${1 - yVal}`,
+                    `X = ${1 - xVal} ／ Y = ${yVal}`,
+                    `X = ${1 - xVal} ／ Y = ${1 - yVal}`
+                ]);
+                return {
+                    qHtml: `論理式 <code>Y = ${expr}</code> に <strong>L=${L}, A=${A}, B=${B}</strong> を入力したとき、中間値 <code>X = ${xName}</code> と最終出力 <code>Y</code> の組合せは？`,
+                    opts,
+                    ansIdx,
+                    explain: expText
+                };
+            }
+        },
+        {
+            id: 'subnet',
+            ch: 'ch5',
+            icon: '🌐',
+            name: 'サブネット',
+            keys: ['サブネット', 'ホスト', 'ネットワークアドレス', 'CIDR'],
+            gen() {
+                const cfgSub = rPick([
+                    { p: 26, mask: 192, block: 64 },
+                    { p: 27, mask: 224, block: 32 },
+                    { p: 28, mask: 240, block: 16 },
+                    { p: 29, mask: 248, block: 8 }
+                ]);
+                let ip4 = rInt(1, 254);
+                while (ip4 % cfgSub.block === 0 || ip4 % cfgSub.block === cfgSub.block - 1) {
+                    ip4 = rInt(1, 254);
+                }
+                const net4 = Math.floor(ip4 / cfgSub.block) * cfgSub.block;
+                const hosts = cfgSub.block - 2;
+                const ans = `192.168.10.${net4} ／ 最大 ${hosts} 台`;
+                const wrongNet = net4 + cfgSub.block / 2;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `192.168.10.${net4} ／ 最大 ${cfgSub.block} 台`,
+                    `192.168.10.${wrongNet < 256 ? wrongNet : 0} ／ 最大 ${hosts} 台`,
+                    `192.168.10.0 ／ 最大 254 台`,
+                    `192.168.10.${net4} ／ 最大 ${hosts - 1} 台`
+                ]);
+                return {
+                    qHtml: `IPアドレス <strong><code>192.168.10.${ip4}</code></strong>、サブネットマスク <strong><code>255.255.255.${cfgSub.mask}（/${cfgSub.p}）</code></strong> のネットワークアドレスと接続できる最大ホスト台数は？`,
+                    opts,
+                    ansIdx,
+                    explain: `/${cfgSub.p} のホスト部は ${32 - cfgSub.p} bit → 1サブネット ${cfgSub.block} 個区切り！${ip4} は ${net4}〜${net4 + cfgSub.block - 1} の範囲なので先頭の <strong>192.168.10.${net4}</strong>。ネットワーク＆ブロードキャストの<strong>2つを引く</strong>から最大 <strong>${hosts} 台</strong>！`
+                };
+            }
+        },
+        {
+            id: 'parity',
+            ch: 'ch5',
+            icon: '🧩',
+            name: '水平垂直パリティ',
+            keys: ['パリティ', '誤り訂正', '誤り検出'],
+            gen() {
+                const grid = [];
+                for (let r = 0; r < 3; r++) {
+                    grid.push([rInt(0, 1), rInt(0, 1), rInt(0, 1)]);
+                }
+                const rowP = grid.map((row) => row.reduce((a, b) => a + b, 0) % 2);
+                const colP = [0, 1, 2].map((c) => (grid[0][c] + grid[1][c] + grid[2][c]) % 2);
+                const cornerP = rowP.reduce((a, b) => a + b, 0) % 2;
+                const er = rInt(0, 2), ec = rInt(0, 2);
+                const origVal = grid[er][ec];
+                const rx = grid.map((row) => row.slice());
+                rx[er][ec] = 1 - origVal;
+
+                const thRow = '<tr><th></th><th>列0</th><th>列1</th><th>列2</th><th>行P</th></tr>';
+                const bodyRows = [0, 1, 2].map((r) => `<tr><th>行${r}</th><td>${rx[r][0]}</td><td>${rx[r][1]}</td><td>${rx[r][2]}</td><td class="p-cell">${rowP[r]}</td></tr>`).join('');
+                const footRow = `<tr><th>列P</th><td class="p-cell">${colP[0]}</td><td class="p-cell">${colP[1]}</td><td class="p-cell">${colP[2]}</td><td class="p-cell">${cornerP}</td></tr>`;
+                const tblHtml = `<table class="inf-parity-tbl">${thRow}${bodyRows}${footRow}</table>`;
+
+                const ans = `行${er}・列${ec} ／ 正しい値 ${origVal}`;
+                const altR = (er + 1) % 3;
+                const altC = (ec + 1) % 3;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `行${er}・列${ec} ／ 正しい値 ${1 - origVal}`,
+                    `行${ec}・列${er} ／ 正しい値 ${origVal}`,
+                    `行${altR}・列${ec} ／ 正しい値 ${origVal}`,
+                    `行${er}・列${altC} ／ 正しい値 ${1 - origVal}`
+                ]);
+                return {
+                    qHtml: `次の表は<strong>偶数パリティ</strong>（各行・各列の1の個数が偶数）で送られ、<strong>データ部（行0〜2・列0〜2）に1ビットだけ誤り</strong>が起きた受信結果である。誤り位置と正しい元のビット値は？${tblHtml}`,
+                    opts,
+                    ansIdx,
+                    explain: `1の個数が<strong>奇数</strong>になっているのは「<strong>行${er}</strong>」と「<strong>列${ec}</strong>」！交点（行${er}, 列${ec}）は現在 ${rx[er][ec]} なので、反転させた <strong>${origVal}</strong> が正しい元の値だよ！`
+                };
+            }
+        },
+        {
+            id: 'sort_search',
+            ch: 'ch4',
+            icon: '⚔️',
+            name: '探索・整列回数',
+            keys: ['選択ソート', 'バブルソート', '挿入ソート', '二分探索', '線形探索', '比較回数'],
+            gen() {
+                if (Math.random() < 0.55) {
+                    const n = rPick([5, 6, 7, 8, 9, 10, 12]);
+                    const ansN = (n * (n - 1)) / 2;
+                    const ans = `${ansN} 回`;
+                    const { opts, ansIdx } = buildUnique4Choices(ans, [
+                        `${n * n} 回`,
+                        `${(n * (n + 1)) / 2} 回`,
+                        `${n * (n - 1)} 回`,
+                        `${n - 1} 回`
+                    ]);
+                    return {
+                        qHtml: `要素数 <strong>n = ${n}</strong> の配列を「選択ソート」で昇順に並べ替えるとき、要素どうしの<strong>比較回数</strong>の合計は？（並び順によらず一定）`,
+                        opts,
+                        ansIdx,
+                        explain: `選択ソートの比較回数は <code>n × (n − 1) ÷ 2</code>！よって ${n} × ${n - 1} ÷ 2 = <strong>${ansN} 回</strong>だよ！（n² = ${n * n} 回との混同に注意！）`
+                    };
+                }
+                const n = rPick([15, 31, 63, 100, 127, 255, 500, 1000, 1024]);
+                const maxCmp = Math.floor(Math.log2(n)) + 1;
+                const ans = `最大 ${maxCmp} 回`;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `最大 ${Math.ceil(n / 2)} 回`,
+                    `最大 ${maxCmp - 1} 回`,
+                    `最大 ${maxCmp + 2} 回`,
+                    `最大 ${n} 回`
+                ]);
+                return {
+                    qHtml: `昇順に整列済みの要素数 <strong>${fmtNum(n)}</strong> 個のデータから<strong>二分探索</strong>で値を探すとき、必要な<strong>最大比較回数</strong>は？（2^${maxCmp - 1} = ${fmtNum(Math.pow(2, maxCmp - 1))}、2^${maxCmp} = ${fmtNum(Math.pow(2, maxCmp))}）`,
+                    opts,
+                    ansIdx,
+                    explain: `二分探索は1回比較するたびに候補が半分！${fmtNum(n)} は 2^${maxCmp} 未満（または以下）なので <strong>最大 ${maxCmp} 回</strong> で必ず発見できるよ！`
+                };
+            }
+        },
+        {
+            id: 'queue',
+            ch: 'ch6',
+            icon: '🏪',
+            name: '待ち行列',
+            keys: ['待ち行列', 'レジ', '窓口', '到着時刻', '稼働率'],
+            gen() {
+                const arr = rInt(1, 10);
+                const wait = rInt(1, 7);
+                const prevEnd = arr + wait;
+                const proc = rInt(2, 7);
+                const start = Math.max(arr, prevEnd);
+                const end = start + proc;
+                const ans = `開始 ${start}分 ／ 終了 ${end}分 ／ 待ち ${wait}分`;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `開始 ${arr}分 ／ 終了 ${arr + proc}分 ／ 待ち 0分`,
+                    `開始 ${start}分 ／ 終了 ${end}分 ／ 待ち ${end - arr}分`,
+                    `開始 ${start + 1}分 ／ 終了 ${end + 1}分 ／ 待ち ${wait + 1}分`,
+                    `開始 ${Math.max(arr, prevEnd - 1)}分 ／ 終了 ${Math.max(arr, prevEnd - 1) + proc}分 ／ 待ち ${Math.max(0, wait - 1)}分`
+                ]);
+                return {
+                    qHtml: `1窓口レジで、前の客の会計終了が <strong>${prevEnd} 分</strong>、次の客の到着が <strong>${arr} 分</strong>、会計所要時間が <strong>${proc} 分</strong> のとき、この客の開始時刻・終了時刻・待ち時間は？`,
+                    opts,
+                    ansIdx,
+                    explain: `開始時刻は <code>max(到着${arr}, 前終了${prevEnd}) = ${start}分</code>！終了は ${start} + ${proc} = <strong>${end}分</strong>、待ち時間は ${start} − ${arr} = <strong>${wait}分</strong>だよ！`
+                };
+            }
+        },
+        {
+            id: 'revo_ma',
+            ch: 'ch6',
+            icon: '📈',
+            name: 'リボ払い・移動平均',
+            keys: ['リボ', '年利', '利息', '元金', '移動平均', '平滑'],
+            gen() {
+                if (Math.random() < 0.55) {
+                    const pair = rPick([
+                        { bal: 60000, apr: 15, pay: 3000 },
+                        { bal: 80000, apr: 15, pay: 3000 },
+                        { bal: 100000, apr: 12, pay: 3000 },
+                        { bal: 100000, apr: 15, pay: 3000 },
+                        { bal: 100000, apr: 18, pay: 4000 },
+                        { bal: 120000, apr: 15, pay: 4000 },
+                        { bal: 240000, apr: 15, pay: 5000 }
+                    ]);
+                    const interest = Math.round((pair.bal * pair.apr) / 100 / 12);
+                    const principal = pair.pay - interest;
+                    const newBal = pair.bal - principal;
+                    const ans = `利息 ${fmtNum(interest)}円 ／ 元金充当 ${fmtNum(principal)}円 ／ 残高 ${fmtNum(newBal)}円`;
+                    const { opts, ansIdx } = buildUnique4Choices(ans, [
+                        `利息 ${fmtNum(interest)}円 ／ 元金充当 ${fmtNum(pair.pay)}円 ／ 残高 ${fmtNum(pair.bal - pair.pay)}円`,
+                        `利息 ${fmtNum(interest * 12)}円 ／ 元金充当 ${fmtNum(principal)}円 ／ 残高 ${fmtNum(pair.bal + interest * 12 - pair.pay)}円`,
+                        `利息 ${fmtNum(interest + 250)}円 ／ 元金充当 ${fmtNum(principal - 250)}円 ／ 残高 ${fmtNum(newBal + 250)}円`
+                    ]);
+                    return {
+                        qHtml: `残高 <strong>${fmtNum(pair.bal)} 円</strong>・<strong>年利 ${pair.apr}%</strong> のリボ払いで、今月 <strong>${fmtNum(pair.pay)} 円</strong> 返済した。1ヶ月目の利息・元金充当・月末残高は？`,
+                        opts,
+                        ansIdx,
+                        explain: `月利息 = ${fmtNum(pair.bal)} × ${pair.apr / 100} ÷ 12 = <strong>${fmtNum(interest)}円</strong>。元金充当 = ${fmtNum(pair.pay)} − ${fmtNum(interest)} = <strong>${fmtNum(principal)}円</strong>。残高 = ${fmtNum(pair.bal)} − ${fmtNum(principal)} = <strong>${fmtNum(newBal)}円</strong>！`
+                    };
+                }
+                const d1 = rInt(8, 22), d2 = rInt(12, 34), d3 = rInt(10, 30);
+                let d4 = rInt(10, 32);
+                const rem = (d2 + d3 + d4) % 3;
+                if (rem !== 0) d4 += (3 - rem);
+                const d5 = rInt(14, 38);
+                const ma = (d2 + d3 + d4) / 3;
+                const wrong123 = Math.round(((d1 + d2 + d3) / 3) * 10) / 10;
+                const wrong345 = Math.round(((d3 + d4 + d5) / 3) * 10) / 10;
+                const ans = `${ma}`;
+                const { opts, ansIdx } = buildUnique4Choices(ans, [
+                    `${wrong123}`,
+                    `${wrong345}`,
+                    `${ma + 2}`,
+                    `${Math.max(1, ma - 2)}`,
+                    `${ma + 3}`
+                ]);
+                return {
+                    qHtml: `日別売上（千円）：1日目=<strong>${d1}</strong>, 2日目=<strong>${d2}</strong>, 3日目=<strong>${d3}</strong>, 4日目=<strong>${d4}</strong>, 5日目=<strong>${d5}</strong>。前後を含む<strong>3日移動平均</strong>で、<strong>3日目の値</strong>はどれ？`,
+                    opts,
+                    ansIdx,
+                    explain: `3日目を中心にした前後3日（2・3・4日目）の平均！(${d2} + ${d3} + ${d4}) ÷ 3 = ${d2 + d3 + d4} ÷ 3 = <strong>${ma}</strong> だよ！`
+                };
+            }
+        }
+    ];
+
+    function detectInfTopicId(q) {
+        if (!q) return null;
+        const hay = `${q.unit || ''} ${q.prompt || ''} ${q.explain || ''}`;
+        for (const t of INF_TOPICS) {
+            if (t.keys.some((k) => hay.includes(k))) return t.id;
+        }
+        return null;
+    }
+
+    function pickRecommendedInfTopicId() {
+        const st = loadStore();
+        const mast = st.infMastery || {};
+        const now = Date.now();
+        // 復習期限が到来した単元 → 未マスター単元 → 先頭
+        for (const t of INF_TOPICS) {
+            const m = mast[t.id];
+            if (m && m.mastered && m.nextReviewTs && now >= m.nextReviewTs) return t.id;
+        }
+        for (const t of INF_TOPICS) {
+            const m = mast[t.id];
+            if (!m || !m.mastered) return t.id;
+        }
+        return INF_TOPICS[0].id;
+    }
+
+    function countInfMastered(store) {
+        const mast = (store && store.infMastery) || {};
+        return INF_TOPICS.reduce((acc, t) => acc + (mast[t.id] && mast[t.id].mastered ? 1 : 0), 0);
+    }
+
+    function buildInfTitleBannerHtml(store) {
+        const done = countInfMastered(store);
+        const now = Date.now();
+        const dueCnt = INF_TOPICS.filter((t) => {
+            const m = (store.infMastery || {})[t.id];
+            return m && m.mastered && m.nextReviewTs && now >= m.nextReviewTs;
+        }).length;
+        const dueBadge = dueCnt > 0 ? `<span class="inf-due-badge">🔔 復習期日 ${dueCnt}単元</span>` : '';
+        return `
+            <div class="boost-inf-banner" id="boost-inf-banner">
+                <div class="boost-inf-info">
+                    <div class="boost-inf-title">♾️ 無限パラメータ類題特訓（10単元・数値ランダム自動生成） ${dueBadge}</div>
+                    <div class="boost-inf-sub">答えの暗記を卒業！PCM音声・ハフマン・サブネット・パリティ・待ち行列・リボ払い等を<strong>3問連続正解</strong>で完全マスター（現在 <strong>${done} / ${INF_TOPICS.length}</strong> 単元👑）</div>
+                </div>
+                <button type="button" id="btn-open-inf-title" class="boost-btn-inf-start">♾️ 無限特訓を開く</button>
+            </div>
+        `;
+    }
+
+    function attachInfRevengeBtn(card, q) {
+        if (!card || !q) return;
+        const tid = detectInfTopicId(q);
+        if (!tid) return;
+        const bar = card.querySelector('.exp-tools-bar');
+        if (!bar || bar.querySelector('.btn-inf-revenge')) return;
+        const topic = INF_TOPICS.find((x) => x.id === tid);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-inf-revenge';
+        btn.dataset.topic = tid;
+        btn.textContent = `♾️ ${topic ? topic.name : '類題'}を数値違いで特訓`;
+        btn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            openInfDrillModal(tid);
+        });
+        bar.appendChild(btn);
+    }
+
+    let infActiveTopicId = 'pcm';
+    let infCurQ = null;
+    let infAnswered = false;
+
+    function ensureInfDrillModal() {
+        let modal = $('boost-inf-modal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'boost-inf-modal';
+        modal.className = 'boost-inf-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', '無限パラメータ類題特訓');
+        modal.innerHTML = `
+            <div class="inf-modal-card">
+                <div class="inf-head">
+                    <div class="inf-head-title">♾️ 無限パラメータ類題特訓 <span class="inf-head-sub" id="inf-mastery-sum">0/10 👑</span></div>
+                    <button type="button" class="inf-close-btn" id="btn-inf-close">閉じる ×</button>
+                </div>
+                <div class="inf-topic-tabs" id="inf-topic-tabs"></div>
+                <div class="inf-streak-bar" id="inf-streak-bar"></div>
+                <div class="inf-q-box" id="inf-q-box"></div>
+                <div class="inf-opts" id="inf-opts"></div>
+                <div class="inf-exp-box" id="inf-exp-box"></div>
+                <div class="inf-foot">
+                    <button type="button" class="inf-next-btn" id="btn-inf-next">▶ 次の数値違い問題へ</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeInfDrillModal();
+        });
+        const closeBtn = modal.querySelector('#btn-inf-close');
+        if (closeBtn) closeBtn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            closeInfDrillModal();
+        });
+        const nextBtn = modal.querySelector('#btn-inf-next');
+        if (nextBtn) nextBtn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            renderInfQuestion();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.classList.contains('show')) closeInfDrillModal();
+        });
+        return modal;
+    }
+
+    function renderInfTabsAndStreak() {
+        const st = loadStore();
+        const mast = st.infMastery || {};
+        const sumEl = $('inf-mastery-sum');
+        if (sumEl) sumEl.textContent = `${countInfMastered(st)}/${INF_TOPICS.length} 👑`;
+        const tabsEl = $('inf-topic-tabs');
+        if (tabsEl) {
+            tabsEl.innerHTML = INF_TOPICS.map((t) => {
+                const m = mast[t.id] || {};
+                const active = t.id === infActiveTopicId ? 'active' : '';
+                const crown = m.mastered ? ' 👑' : '';
+                return `<button type="button" class="inf-tab-btn ${active} ${m.mastered ? 'mastered' : ''}" data-tid="${t.id}">${t.icon} ${escapeHtml(t.name)}${crown}</button>`;
+            }).join('');
+            tabsEl.querySelectorAll('.inf-tab-btn').forEach((b) => {
+                b.addEventListener('click', () => {
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    infActiveTopicId = b.dataset.tid;
+                    renderInfQuestion();
+                });
+            });
+        }
+        const m = mast[infActiveTopicId] || { streak: 0, bestStreak: 0, totalOk: 0, totalTry: 0, mastered: false };
+        const streak = Math.min(3, m.streak || 0);
+        const dots = [0, 1, 2].map((i) => `<span class="inf-s-dot ${i < streak ? 'on' : ''}">${i < streak ? '●' : '○'}</span>`).join('');
+        const sbar = $('inf-streak-bar');
+        if (sbar) {
+            sbar.innerHTML = `
+                <div class="inf-s-left">3連続でマスター：${dots} <strong>${m.streak || 0}/3</strong></div>
+                <div class="inf-s-right">${m.mastered ? '👑 完全マスター済！' : `累計 ${m.totalOk || 0}/${m.totalTry || 0} 正解`}</div>
+            `;
+        }
+    }
+
+    function renderInfQuestion() {
+        const topic = INF_TOPICS.find((t) => t.id === infActiveTopicId) || INF_TOPICS[0];
+        infActiveTopicId = topic.id;
+        infCurQ = topic.gen();
+        infAnswered = false;
+        renderInfTabsAndStreak();
+        const qBox = $('inf-q-box');
+        const optsEl = $('inf-opts');
+        const expEl = $('inf-exp-box');
+        if (qBox) qBox.innerHTML = `<span class="inf-q-tag">${topic.icon} ${escapeHtml(topic.name)}｜毎回ランダム数値</span><div class="inf-q-text">${infCurQ.qHtml}</div>`;
+        if (expEl) {
+            expEl.className = 'inf-exp-box';
+            expEl.innerHTML = '';
+        }
+        if (optsEl) {
+            const marks = ['①', '②', '③', '④'];
+            optsEl.innerHTML = infCurQ.opts.map((o, i) => `<button type="button" class="inf-opt-btn" data-oi="${i}"><span class="inf-opt-mk">${marks[i]}</span>${escapeHtml(o)}</button>`).join('');
+            optsEl.querySelectorAll('.inf-opt-btn').forEach((ob) => {
+                ob.addEventListener('click', () => {
+                    if (infAnswered) return;
+                    infAnswered = true;
+                    const pick = Number(ob.dataset.oi);
+                    const isOk = pick === infCurQ.ansIdx;
+                    optsEl.querySelectorAll('.inf-opt-btn').forEach((b, idx) => {
+                        b.disabled = true;
+                        if (idx === infCurQ.ansIdx) b.classList.add('ok');
+                        else if (idx === pick) b.classList.add('ng');
+                    });
+                    const st = loadStore();
+                    if (!st.infMastery) st.infMastery = {};
+                    const rec = st.infMastery[topic.id] || { streak: 0, bestStreak: 0, totalOk: 0, totalTry: 0, mastered: false, nextReviewTs: 0 };
+                    rec.totalTry = (rec.totalTry || 0) + 1;
+                    let justMastered = false;
+                    if (isOk) {
+                        rec.totalOk = (rec.totalOk || 0) + 1;
+                        rec.streak = (rec.streak || 0) + 1;
+                        rec.bestStreak = Math.max(rec.bestStreak || 0, rec.streak);
+                        if (rec.streak >= 3) {
+                            if (!rec.mastered) justMastered = true;
+                            rec.mastered = true;
+                            rec.nextReviewTs = Date.now() + 3 * 86400 * 1000;
+                        }
+                        if (cfg && cfg.sound) cfg.sound.playSuccess();
+                    } else {
+                        rec.streak = 0;
+                        if (cfg && cfg.sound) cfg.sound.playAlert();
+                    }
+                    st.infMastery[topic.id] = rec;
+                    saveStore(st);
+                    renderInfTabsAndStreak();
+                    if (expEl) {
+                        expEl.className = `inf-exp-box show ${isOk ? 'ok' : 'ng'}`;
+                        const head = isOk
+                            ? (justMastered ? '🎉 3連続正解！この単元を完全マスター（👑）しました！（3日後に忘却曲線リマインド）' : `⭕ 正解！（${rec.streak}連続）`)
+                            : '❌ 惜しい！連続カウントリセット。下のステップを見て次の数値でリベンジ！';
+                        expEl.innerHTML = `<div class="inf-exp-head">${head}</div><div class="inf-exp-body">${infCurQ.explain}</div>`;
+                    }
+                    if (!boostState.inExam) renderTitleHub();
+                });
+            });
+        }
+    }
+
+    function openInfDrillModal(topicId) {
+        infActiveTopicId = (topicId && INF_TOPICS.some((t) => t.id === topicId)) ? topicId : pickRecommendedInfTopicId();
+        const modal = ensureInfDrillModal();
+        renderInfQuestion();
+        modal.classList.add('show');
+    }
+
+    function closeInfDrillModal() {
+        const modal = $('boost-inf-modal');
+        if (modal) modal.classList.remove('show');
+    }
+
+    // --- 柱2：公開69本からの「今日の5分処方箋」＆ 60分ペース配分コーチ ---
+    const RX_BASE_URL = 'https://kawahara-ryu.github.io/';
+    const PRESCRIPTION_APPS = [
+        // 1章
+        { ch: 'ch1', slug: 'joho1-ch1-ip-copyright', title: '知財鑑定ラボ', desc: '著作権・引用・CCライセンス', keys: ['著作', '引用', 'CC', '肖像', '知財'] },
+        { ch: 'ch1', slug: 'joho1-ch1-moral-dochu', title: 'モラル道中記', desc: '産業財産権と情報モラル審判', keys: ['特許', '商標', '意匠', '実用新案', 'モラル'] },
+        { ch: 'ch1', slug: 'joho1-ch1-security-law', title: '拒否柴警備の情報社会サバイバル', desc: '個人情報・法規・SNS炎上', keys: ['個人情報', '炎上', '法規', '肖像'] },
+        { ch: 'ch1', slug: 'joho1-ch1-media-tv', title: 'バズりペンギンの情報社会テレビ局', desc: 'フェイクニュース・フィルターバブル', keys: ['フィルターバブル', 'エコーチェンバー', 'フェイク', '1次情報'] },
+        // 2章
+        { ch: 'ch2', slug: 'joho1-ch2-suikomi-ham', title: 'すいこみハムのピクトグラムの泉', desc: 'UD7原則・ピクトグラム', keys: ['UD', 'ユニバーサル', 'ピクト'] },
+        { ch: 'ch2', slug: 'joho1-ch2-color-ud-rescue', title: '8-bit色覚・UDレスキュー', desc: 'CUD・明度差・RGB', keys: ['色', 'RGB', 'CMY', 'CUD', '明度'] },
+        { ch: 'ch2', slug: 'joho1-ch2-ui-ud', title: '真・クソUI病棟', desc: 'アフォーダンス・分かりやすいUI', keys: ['UI', 'デザイン', 'アフォーダンス'] },
+        { ch: 'ch2', slug: 'joho1-ch2-html-css', title: '爆速HTML/CSSスタジオ', desc: 'HTMLタグとCSS装飾構造', keys: ['HTML', 'CSS', 'Webページ'] },
+        // 3章
+        { ch: 'ch3', slug: 'joho1-ch3-pcm-dj', title: '音のデジタル化とPCM脱力DJブース', desc: '標本化・量子化・容量計算', keys: ['PCM', '音声', '標本化', '量子化', 'Hz'] },
+        { ch: 'ch3', slug: 'joho1-ch3-huffman-parity', title: 'ハフマン符号とパリティ検品工場', desc: '可変長圧縮木＆誤り訂正', keys: ['ハフマン', 'パリティ', '圧縮', 'ランレングス'] },
+        { ch: 'ch3', slug: 'joho1-ch3-adder-kitchen', title: '論理回路と真理値表の電脳キッチン', desc: 'AND/OR/NOT・半加算器', keys: ['論理', '真理値', 'AND', 'OR', 'NOT', '回路'] },
+        { ch: 'ch3', slug: 'joho1-ch3-mojibake', title: '脱力文字化け探偵局', desc: 'UTF-8・文字コード復号', keys: ['UTF-8', '文字コード', 'ASCII', 'Unicode'] },
+        { ch: 'ch3', slug: 'joho1-ch3-zero-one-puzzle', title: '0と1の換石パズル', desc: '2の補数・2進数シフト', keys: ['補数', '2進', '16進', 'シフト'] },
+        { ch: 'ch3', slug: 'joho1-ch3-calc-error', title: '限界ポンコツ電卓', desc: '丸め誤差・情報落ち・桁落ち', keys: ['誤差', '浮動小数', '丸め', '情報落ち', '桁落ち'] },
+        { ch: 'ch3', slug: 'joho1-ch3-anatomy', title: 'コンピュータ解体新書', desc: '五大装置・CPU命令サイクル', keys: ['五大装置', 'CPU', 'プログラムカウンタ', '主記憶', '揮発'] },
+        { ch: 'ch3', slug: 'joho1-ch3-image-rgb', title: '画像のデジタル化とRGBスタジオ', desc: '画素・色深度・動画容量', keys: ['画素', '画像', '動画', 'fps'] },
+        // 4章
+        { ch: 'ch4', slug: 'joho1-ch4-algo-card-den', title: 'アルゴ・カード伝', desc: '線形vs二分探索＆3大整列', keys: ['二分探索', '線形探索', 'ソート', '整列', '比較回数'] },
+        { ch: 'ch4', slug: 'joho1-ch4-glass-onigiri', title: 'ガラスのおにぎり探検隊', desc: '配列添字・境界値1ズレ防止', keys: ['境界', '添字', '配列', 'n - 2', 'n - 1'] },
+        { ch: 'ch4', slug: 'joho1-ch4-kungfu-shiba2', title: 'カンフー柴とおにぎり2', desc: 'while/forループと条件分岐', keys: ['ループ', 'while', 'for', '条件分岐', 'DNCL'] },
+        { ch: 'ch4', slug: 'joho1-ch4-front-chikuwa', title: 'フロントちくわ', desc: '2次元配列と二重ループ', keys: ['2次元', '二重ループ', '画像フィルタ', '画素数'] },
+        { ch: 'ch4', slug: 'joho1-ch4-rock-banana2', title: 'ロックバナナ2', desc: '8大アルゴリズム総攻略', keys: ['アルゴリズム', 'モンテカルロ', 'シミュレーション'] },
+        // 5章
+        { ch: 'ch5', slug: 'joho1-ch5-dns-ip-lab', title: 'DNSとIPアドレス案内所', desc: 'サブネットマスク・ホスト数', keys: ['DNS', 'IP', 'サブネット', 'ホスト'] },
+        { ch: 'ch5', slug: 'joho1-ch5-kagi-legend', title: 'カギ伝説', desc: '公開鍵・デジタル署名・ハッシュ', keys: ['公開鍵', '秘密鍵', '署名', 'TLS', 'HTTPS', 'ハッシュ'] },
+        { ch: 'ch5', slug: 'joho1-ch5-database-kitchen-lab', title: 'データベース食堂の表結合キッチン', desc: '主キー・SQL・JOIN・正規化', keys: ['SQL', 'SELECT', 'WHERE', 'GROUP BY', 'JOIN', '主キー', '正規化', 'トランザクション', '排他制御'] },
+        { ch: 'ch5', slug: 'joho1-ch5-galaxy-packet', title: 'ギャラクシーパケット防衛隊', desc: 'DNS→FWルール・ポート番号', keys: ['FW', 'ファイアウォール', 'ポート', 'パケット'] },
+        { ch: 'ch5', slug: 'joho1-ch5-web-quest', title: '8-bit Web通信クエスト', desc: 'ルータ経路制御・HTTP・Cookie', keys: ['ルータ', '経路', '転送表', 'HTTP', 'Cookie'] },
+        { ch: 'ch5', slug: 'joho1-ch5-security-office', title: 'ねこ検疫所と要塞オフィス', desc: 'マルウェア初動・XSS/SQLi', keys: ['マルウェア', 'インジェクション', 'XSS', '初動', 'ランサム'] },
+        // 6章
+        { ch: 'ch6', slug: 'joho1-ch6-fami-chikuwa', title: 'ファミちくわスタジアム\'27', desc: 'クロス集計・仮説検定・モデル化', keys: ['仮説検定', 'p値', '有意水準', 'クロス集計', '帯グラフ'] },
+        { ch: 'ch6', slug: 'joho1-ch6-data-stallion', title: 'データ・スタリオン', desc: '相関≠因果・回帰予測・モデル', keys: ['相関', '因果', '回帰', '交絡', 'モデル'] },
+        { ch: 'ch6', slug: 'joho1-ch6-queue-panic', title: 'ねこコンビニ 行列パニック', desc: '待ち行列トレース・窓口稼働率', keys: ['待ち行列', 'レジ', '稼働率', '在庫', '補充'] },
+        { ch: 'ch6', slug: 'joho1-ch6-residual-ma', title: '残差プロットと移動平均の観測所', desc: '移動平均・外れ値検出', keys: ['移動平均', '残差', '外れ値', '平滑'] },
+        { ch: 'ch6', slug: 'joho1-ch6-nekketsu-chikuwa', title: '熱血ちくわ大運動会', desc: '箱ひげ図・四分位範囲・代表値', keys: ['箱ひげ', '四分位', '中央値', '標準偏差', '分散'] },
+        { ch: 'ch6', slug: 'joho1-ch6-excel-duel', title: 'エクセル猫の電脳決闘', desc: '表計算・絶対参照・関数', keys: ['表計算', '絶対参照', '相対参照', 'INT', 'SUM', 'リボ'] }
+    ];
+
+    function pickPrescriptionApps(res) {
+        const picked = [];
+        const usedSlug = new Set();
+        const addApp = (app, reason) => {
+            if (!app || usedSlug.has(app.slug) || picked.length >= 2) return;
+            usedSlug.add(app.slug);
+            picked.push({ app, reason });
+        };
+
+        if (res && Array.isArray(res.wrongQs) && res.wrongQs.length > 0) {
+            // 誤答テキストとキーワード一致する公開アプリを優先選出
+            for (const w of res.wrongQs) {
+                const hay = `${w.q.unit || ''} ${w.q.prompt || ''} ${w.q.explain || ''}`;
+                for (const app of PRESCRIPTION_APPS) {
+                    if (app.keys.some((k) => hay.includes(k))) {
+                        addApp(app, `誤答「${w.q.label}」の直感復習`);
+                        break;
+                    }
+                }
+                if (picked.length >= 2) break;
+            }
+        }
+        // 不足分は6章レーダー最弱章から補完
+        const st = loadStore();
+        const cStats = st.chapterStats || {};
+        const rankedCh = CHAPTER_DEFS
+            .map((c) => {
+                const s = cStats[c.key] || { ok: 0, tot: 0 };
+                return { key: c.key, short: c.short, pct: s.tot > 0 ? s.ok / s.tot : 1.1, tot: s.tot };
+            })
+            .sort((a, b) => a.pct - b.pct);
+        for (const chObj of rankedCh) {
+            if (picked.length >= 2) break;
+            const cands = PRESCRIPTION_APPS.filter((a) => a.ch === chObj.key && !usedSlug.has(a.slug));
+            if (cands.length > 0) {
+                const label = chObj.tot > 0 ? `弱点「${chObj.short}」対策（正答率${Math.round(chObj.pct * 100)}%）` : `おすすめ「${chObj.short}」`;
+                addApp(cands[0], label);
+            }
+        }
+        return picked;
+    }
+
+    function pickRxInfTopic(res) {
+        if (res && Array.isArray(res.wrongQs)) {
+            for (const w of res.wrongQs) {
+                const tid = detectInfTopicId(w.q);
+                if (tid) return INF_TOPICS.find((t) => t.id === tid);
+            }
+        }
+        const recId = pickRecommendedInfTopicId();
+        return INF_TOPICS.find((t) => t.id === recId) || INF_TOPICS[0];
+    }
+
+    function buildPrescriptionCardHtml(res, suffix) {
+        const st = loadStore();
+        const hasHistory = (Object.keys(st.chapterStats || {}).length > 0) || (Object.keys((st.wrongBank && st.wrongBank[cfg.volId]) || {}).length > 0);
+        if (!res && !hasHistory) return '';
+
+        const apps = pickPrescriptionApps(res);
+        const rxTopic = pickRxInfTopic(res);
+        const wrongBankCnt = Object.keys((st.wrongBank && st.wrongBank[cfg.volId]) || {}).length;
+        const doneInf = countInfMastered(st);
+
+        const appsHtml = apps.map(({ app, reason }) => `
+            <a class="rx-app-link" href="${RX_BASE_URL}${app.slug}/" target="_blank" rel="noopener noreferrer">
+                <div class="rx-app-top"><strong>🎮 ${escapeHtml(app.title)}</strong><span class="rx-app-go">開く ↗</span></div>
+                <div class="rx-app-meta">${escapeHtml(app.desc)} ／ ${escapeHtml(reason)}</div>
+            </a>
+        `).join('');
+
+        return `
+            <div class="boost-card cyan boost-rx-card" id="boost-rx-card-${suffix}">
+                <h4>🧭 今日の5分処方箋（公開アプリ × 無限類題 × 忘却曲線）</h4>
+                <div class="rx-step-list">
+                    <div class="rx-step">
+                        <div class="rx-step-badge">STEP 1｜2分</div>
+                        <div class="rx-step-body">
+                            <div class="rx-step-head">弱点に直結する体験型アプリで感覚をつかむ</div>
+                            <div class="rx-apps-grid">${appsHtml}</div>
+                        </div>
+                    </div>
+                    <div class="rx-step">
+                        <div class="rx-step-badge">STEP 2｜2分</div>
+                        <div class="rx-step-body">
+                            <div class="rx-step-head">数値違いの無限類題で「分かったつもり」をゼロにする（現在 ${doneInf}/${INF_TOPICS.length}👑）</div>
+                            <button type="button" class="btn-rx-inf-launch" data-tid="${rxTopic.id}">♾️ ${rxTopic.icon} ${escapeHtml(rxTopic.name)}の無限類題を今すぐ3問解く</button>
+                        </div>
+                    </div>
+                    <div class="rx-step">
+                        <div class="rx-step-badge">STEP 3｜忘却曲線</div>
+                        <div class="rx-step-body">
+                            <div class="rx-step-head">記憶を固定するベストな復習タイミング</div>
+                            <div class="rx-curve-row">
+                                <span class="rx-curve-chip now">今日：誤答${wrongBankCnt}問を見直し</span>
+                                <span class="rx-curve-chip">明日(1日後)：再テスト</span>
+                                <span class="rx-curve-chip">3日後：無限類題</span>
+                                <span class="rx-curve-chip">7日後：本番60分</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function bindPrescriptionEvents(rootEl) {
+        if (!rootEl) return;
+        rootEl.querySelectorAll('.btn-rx-inf-launch').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                openInfDrillModal(btn.dataset.tid);
+            });
+        });
+    }
+
+    function buildPaceCoachBoxHtml(res) {
+        const secStatsList = Object.values((res && res.sectionStats) || {});
+        const totalSec = secStatsList.reduce((acc, st) => acc + (boostState.lapSec[st.sec.id] || 0), 0);
+        const totalQs = (res && Array.isArray(res.details) ? res.details.length : 0) || 1;
+        const avgPerQ = totalSec > 0 ? Math.round(totalSec / totalQs) : 0;
+
+        let worst = null;
+        secStatsList.forEach((st) => {
+            const actual = boostState.lapSec[st.sec.id] || 0;
+            const target = (st.sec.targetMinutes || 15) * 60;
+            const diff = actual - target;
+            if (!worst || diff > worst.diff) worst = { name: st.sec.shortTitle, actual, target, diff };
+        });
+
+        const modelStr = secStatsList.map((st) => st.sec.targetMinutes || 15).join(' / ') || '12 / 16 / 18 / 14';
+        const coachTip = (worst && worst.diff > 120)
+            ? `⚡ 時間泥棒は「${escapeHtml(worst.name)}」（+${Math.round(worst.diff / 60)}分超過）。2分以上迷う問は🚩で飛ばし、先に小問・知識問題を回収しよう！`
+            : `🏁 配分バランス良好！本番では各大問「${modelStr}分」のペース配分を目安に見直しタイムを作ろう！`;
+
+        return `
+            <div class="pace-coach-box">
+                <div class="pace-coach-kpis">
+                    <span>合計計測：<strong>${formatMMSS(totalSec)}</strong></span>
+                    <span>1問平均：<strong>${avgPerQ > 0 ? `${avgPerQ}秒` : '未計測'}</strong></span>
+                    <span>理想モデル：<strong>${modelStr}分</strong></span>
+                </div>
+                <div class="pace-coach-tip">${coachTip}</div>
+            </div>
+        `;
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -5889,6 +6790,7 @@
             stopInlineTraceAuto();
             closeVisualZoom();
             closeBoostTourModal(false);
+            closeInfDrillModal();
             hideDirPill();
             renderExamTsumiGear();
             hideCheer();
@@ -6020,6 +6922,7 @@
             stopInlineTraceAuto();
             closeVisualZoom();
             closeBoostTourModal(false);
+            closeInfDrillModal();
             hideDirPill();
             recordChapterStats(res);
             renderExamTsumiGear();
@@ -6049,6 +6952,17 @@
 
         afterRenderDetailList(res, filterMode) {
             afterRenderDetailList(res, filterMode);
+        },
+
+        _debugGenAll(n = 20) {
+            const report = [];
+            for (const t of INF_TOPICS) {
+                for (let i = 0; i < n; i++) {
+                    const q = t.gen();
+                    report.push({ id: t.id, len: q.opts.length, uniq: new Set(q.opts).size, ansIdx: q.ansIdx, hasBad: /NaN|undefined|null|\$/.test(q.qHtml + q.explain + q.opts.join('')), expLen: (q.explain || '').length });
+                }
+            }
+            return report;
         }
     };
 
