@@ -400,7 +400,11 @@
         dnclRubyOn: false,
         glossaryOn: false,
         formulaOpen: {},      // qId -> boolean
-        moyaSessionOk: {}     // qId -> boolean
+        moyaSessionOk: {},    // qId -> boolean
+        // 🎬 第2弾「さらに深く理解できる」6大アップグレード (v3.0) 状態
+        abJudge: {},          // qId -> { a: '正'|'誤'|null, b: '正'|'誤'|null }
+        inlineTraceState: {}, // secId -> { scIdx: 0, step: 0, open: true }
+        inlineTraceTimer: null
     };
 
     // ===== ユーティリティ =====
@@ -841,6 +845,8 @@
             el.id = 'boost-cheer-toast';
             el.className = 'boost-cheer-toast';
             el.setAttribute('aria-live', 'polite');
+            el.title = 'クリックで閉じる';
+            el.addEventListener('click', hideCheer);
             document.body.appendChild(el);
         }
         return el;
@@ -1358,6 +1364,10 @@
             const curSec = cfg.data.sections.find((x) => x.id === secId);
             if (curSec) syncBlankPreviews(curSec);
         }
+        // v3.0 機能1：DNCLコード直下インライン動画風トレース
+        mountInlineTracePanel(secId);
+        // v3.0 機能6：図表・テーブル「🔍 拡大」ライトボックス付与
+        attachVisualZoom();
     }
 
     // ===== 機能4：設問 ⇔ 本文・DNCL行・図表 ワンクリック自動ジャンプ =====
@@ -1878,6 +1888,7 @@
                 calcBox = document.createElement('div');
                 calcBox.className = 'calc-assist-box' + (isOpen ? ' show' : '');
                 calcBox.innerHTML = `<div class="calc-assist-title">🧮 ${escapeHtml(calcInfo.title)}</div><div class="calc-assist-formula">${escapeHtml(calcInfo.formula)}</div><div class="calc-assist-tip">💡 ${escapeHtml(calcInfo.tip)}</div>`;
+                mountCalcSimulator(calcBox, q, calcInfo);
                 cBtn.addEventListener('click', () => {
                     if (cfg && cfg.sound) cfg.sound.playClick();
                     boostState.formulaOpen[q.id] = !boostState.formulaOpen[q.id];
@@ -3272,6 +3283,27 @@
             if (!card.querySelector('.moya-check-row')) {
                 expEl.insertAdjacentElement('afterend', createMoyaCheckRow(q, sec.id));
             }
+            // v3.0 機能4：推しキャラ先生に「なぜ？」深掘り解説
+            if (!card.querySelector('.deep-why-wrap')) {
+                const anchor = card.querySelector('.moya-check-row') || expEl;
+                anchor.insertAdjacentElement('afterend', createDeepWhyWidget(q));
+            }
+            // v3.0 機能5：10秒ミニ確認クイズ（類題1問）
+            if (!card.querySelector('.mini-quiz-wrap')) {
+                const anchor2 = card.querySelector('.deep-why-wrap') || card.querySelector('.moya-check-row') || expEl;
+                anchor2.insertAdjacentElement('afterend', createMiniConfirmQuiz(q, sec.id, !isOk));
+            }
+        });
+        // v3.0 機能3：a・b正誤問題「1文ずつ ○ / × 仕分けアシスト」
+        document.querySelectorAll('#questions-list .q-card[data-qid]').forEach((card) => {
+            const qId = card.dataset.qid;
+            const q = (sec.questions || []).find((x) => x.id === qId);
+            if (!q) return;
+            const sh = cfg.state.shuffledMap && cfg.state.shuffledMap[qId];
+            const isGraded = Boolean(cfg.state.gradedSections && cfg.state.gradedSections[sec.id]);
+            if (sh && sh.format === 'ab' && !isGraded) {
+                attachAbSorter(card, q, sh);
+            }
         });
         // 機能1：1問集中ナビ描画
         applyFocusModeUI(sec);
@@ -3298,6 +3330,676 @@
             if (!card.querySelector('.moya-check-row')) {
                 card.appendChild(createMoyaCheckRow(d.q, d.sec ? d.sec.id : ''));
             }
+            if (!card.querySelector('.deep-why-wrap')) {
+                card.appendChild(createDeepWhyWidget(d.q));
+            }
+            if (!card.querySelector('.mini-quiz-wrap')) {
+                card.appendChild(createMiniConfirmQuiz(d.q, d.sec ? d.sec.id : '', !d.isCorrect));
+            }
+        });
+    }
+
+    // ========================================================================
+    // 🎬 第2弾「さらに深く理解できる」6大アップグレード (v3.0)
+    //  1. 第3問 DNCL「コード連動・インライン動画風トレース」
+    //  2. 設問内「そのまま試せるミニ検算シミュレータ」
+    //  3. a・b正誤問題「1文ずつ ○ / × 仕分けアシスト」
+    //  4. 推しキャラ先生に「なぜ？」をもう1歩聞く深掘り解説
+    //  5. 解説直後の「10秒ミニ確認クイズ（類題1問チャレンジ）」
+    //  6. 図表タップ拡大ズーム（＋左下ギア初期折りたたみ＆上部通知バー）
+    // ========================================================================
+
+    // --- 機能1：インライン動画風トレース ---
+    function stopInlineTraceAuto() {
+        if (boostState.inlineTraceTimer) {
+            clearInterval(boostState.inlineTraceTimer);
+            boostState.inlineTraceTimer = null;
+        }
+        const playBtn = $('btn-it-play');
+        if (playBtn) {
+            playBtn.classList.remove('playing');
+            playBtn.textContent = '⏩ 自動再生';
+        }
+    }
+
+    function clearInlineTraceLineHi() {
+        document.querySelectorAll('#passage-content .dncl-line.it-line-active').forEach((el) => {
+            el.classList.remove('it-line-active');
+        });
+    }
+
+    function highlightLineFromTraceRow(row) {
+        clearInlineTraceLineHi();
+        if (!Array.isArray(row)) return;
+        const joined = row.join(' ');
+        const m = joined.match(/(?:^|\s|L)(\d{1,2})\s*(?:行目?|行)/i) || joined.match(/\bL(\d{1,2})\b/i);
+        if (!m) return;
+        const ln = m[1].padStart(2, '0');
+        const hit = document.querySelector(`#passage-content .dncl-line[data-ln="${ln}"]`);
+        if (hit) hit.classList.add('it-line-active');
+    }
+
+    function mountInlineTracePanel(secId) {
+        const content = $('passage-content');
+        if (!content || !cfg || !cfg.data || !Array.isArray(cfg.data.sections)) return;
+        const existing = $('boost-inline-trace');
+        if (existing) existing.remove();
+        const sec = cfg.data.sections.find((s) => s.id === secId);
+        if (!sec || !Array.isArray(sec.traceScenarios) || sec.traceScenarios.length === 0) return;
+
+        if (!boostState.inlineTraceState[secId]) {
+            boostState.inlineTraceState[secId] = { scIdx: 0, step: 0, open: true };
+        }
+        const st = boostState.inlineTraceState[secId];
+        if (st.scIdx >= sec.traceScenarios.length) st.scIdx = 0;
+
+        const box = document.createElement('section');
+        box.id = 'boost-inline-trace';
+        box.className = 'inline-trace-box';
+        const firstDncl = content.querySelector('.dncl-block');
+        if (firstDncl) firstDncl.insertAdjacentElement('afterend', box);
+        else content.appendChild(box);
+
+        const renderBox = () => {
+            const sc = sec.traceScenarios[st.scIdx] || sec.traceScenarios[0];
+            if (!sc || !Array.isArray(sc.rows) || sc.rows.length === 0) return;
+            if (st.step >= sc.rows.length) st.step = sc.rows.length - 1;
+            if (st.step < 0) st.step = 0;
+
+            const curRow = sc.rows[st.step];
+            const prevRow = st.step > 0 ? sc.rows[st.step - 1] : null;
+            const cols = Array.isArray(sc.cols) ? sc.cols : [];
+            const isPlaying = Boolean(boostState.inlineTraceTimer);
+
+            const tabsHtml = sec.traceScenarios.length > 1
+                ? `<div class="it-tabs">${sec.traceScenarios.map((s, i) => `<button type="button" class="it-tab-btn${i === st.scIdx ? ' active' : ''}" data-sc="${i}">${escapeHtml(s.title)}</button>`).join('')}</div>`
+                : '';
+
+            const watchHtml = cols.map((colName, cIdx) => {
+                const val = curRow[cIdx] !== undefined ? String(curRow[cIdx]) : '';
+                const changed = prevRow !== null && String(prevRow[cIdx] !== undefined ? prevRow[cIdx] : '') !== val;
+                return `<div class="it-watch-card${changed ? ' tr-changed' : ''}"><span class="it-watch-key">${escapeHtml(colName)}</span><strong class="it-watch-val">${escapeHtml(val)}</strong></div>`;
+            }).join('');
+
+            const miniRowsHtml = sc.rows.slice(0, st.step + 1).map((r, rIdx) => {
+                const cls = rIdx === st.step ? 'it-row-cur' : '';
+                return `<tr class="${cls}">${cols.map((_, ci) => `<td>${escapeHtml(r[ci] !== undefined ? r[ci] : '')}</td>`).join('')}</tr>`;
+            }).join('');
+
+            box.innerHTML = `
+                <div class="it-head">
+                    <span class="it-title">🎬 コード連動・ライブトレース（変化した変数が発光！）</span>
+                    <button type="button" id="btn-it-fold" class="it-fold-btn">${st.open ? 'たたむ' : '開く'}</button>
+                </div>
+                <div class="it-body"${st.open ? '' : ' style="display:none;"'}>
+                    ${tabsHtml}
+                    <div class="it-desc">${escapeHtml(sc.desc || '')}</div>
+                    <div class="it-controls">
+                        <button type="button" id="btn-it-first" class="it-ctrl-btn">⏮ 最初</button>
+                        <button type="button" id="btn-it-prev" class="it-ctrl-btn" ${st.step === 0 ? 'disabled' : ''}>◀ 1歩戻す</button>
+                        <span class="it-step-lbl">Step ${st.step + 1} / ${sc.rows.length}</span>
+                        <button type="button" id="btn-it-next" class="it-ctrl-btn accent" ${st.step >= sc.rows.length - 1 ? 'disabled' : ''}>▶ 1歩進める</button>
+                        <button type="button" id="btn-it-play" class="it-ctrl-btn play${isPlaying ? ' playing' : ''}">${isPlaying ? '⏸ 停止' : '⏩ 自動再生'}</button>
+                    </div>
+                    <div class="it-watch-grid">${watchHtml}</div>
+                    <div class="it-mini-tbl-wrap">
+                        <table class="it-mini-tbl">
+                            <thead><tr>${cols.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+                            <tbody>${miniRowsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            if (st.open) highlightLineFromTraceRow(curRow);
+            else clearInlineTraceLineHi();
+
+            const foldBtn = box.querySelector('#btn-it-fold');
+            if (foldBtn) foldBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                st.open = !st.open;
+                if (!st.open) stopInlineTraceAuto();
+                renderBox();
+            });
+            box.querySelectorAll('.it-tab-btn').forEach((tb) => {
+                tb.addEventListener('click', () => {
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    stopInlineTraceAuto();
+                    st.scIdx = Number(tb.dataset.sc || 0);
+                    st.step = 0;
+                    renderBox();
+                });
+            });
+            const bFirst = box.querySelector('#btn-it-first');
+            if (bFirst) bFirst.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                stopInlineTraceAuto(); st.step = 0; renderBox();
+            });
+            const bPrev = box.querySelector('#btn-it-prev');
+            if (bPrev) bPrev.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                stopInlineTraceAuto(); st.step = Math.max(0, st.step - 1); renderBox();
+            });
+            const bNext = box.querySelector('#btn-it-next');
+            if (bNext) bNext.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playLightOn();
+                stopInlineTraceAuto(); st.step = Math.min(sc.rows.length - 1, st.step + 1); renderBox();
+            });
+            const bPlay = box.querySelector('#btn-it-play');
+            if (bPlay) bPlay.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                if (boostState.inlineTraceTimer) {
+                    stopInlineTraceAuto();
+                    return;
+                }
+                if (st.step >= sc.rows.length - 1) st.step = 0;
+                renderBox();
+                boostState.inlineTraceTimer = setInterval(() => {
+                    const curSc = sec.traceScenarios[st.scIdx] || sec.traceScenarios[0];
+                    if (!curSc || st.step >= curSc.rows.length - 1) {
+                        stopInlineTraceAuto();
+                        return;
+                    }
+                    st.step += 1;
+                    renderBox();
+                }, 1100);
+                const pb = box.querySelector('#btn-it-play');
+                if (pb) { pb.classList.add('playing'); pb.textContent = '⏸ 停止'; }
+            });
+        };
+
+        renderBox();
+    }
+
+    // --- 機能2：設問内「そのまま試せるミニ検算シミュレータ」 ---
+    function detectSimKind(q, calcInfo) {
+        const hay = `${calcInfo ? calcInfo.title : ''} ${q.unit || ''} ${q.prompt || ''}`;
+        if (/音声|PCM|標本化|量子化|録音/.test(hay)) return 'pcm';
+        if (/動画|画像|画素|ピクセル|fps|解像度/.test(hay)) return 'media';
+        if (/UTF-8/.test(hay)) return 'utf8';
+        if (/補数|2進|16進|基数/.test(hay)) return 'radix';
+        if (/帯グラフ|割合|構成比/.test(hay)) return 'ratio';
+        if (/偏差値|標準化/.test(hay)) return 'zscore';
+        return 'stat';
+    }
+
+    function mountCalcSimulator(calcBox, q, calcInfo) {
+        if (!calcBox || calcBox.querySelector('.calc-sim-wrap')) return;
+        const kind = detectSimKind(q, calcInfo);
+        const wrap = document.createElement('div');
+        wrap.className = 'calc-sim-wrap';
+        wrap.addEventListener('click', (e) => e.stopPropagation());
+
+        const fmt = (n) => Number.isFinite(n) ? Number(n.toFixed(3)).toLocaleString('ja-JP') : '—';
+
+        if (kind === 'pcm') {
+            wrap.innerHTML = `
+                <div class="calc-sim-head">🧪 ミニ音声データ量シミュレータ（数値を変えて途中式チェック）</div>
+                <div class="calc-sim-grid g4">
+                    <label><span>Hz</span><input type="number" class="calc-sim-input" data-k="hz" value="20000" min="1"></label>
+                    <label><span>bit</span><input type="number" class="calc-sim-input" data-k="bit" value="16" min="1"></label>
+                    <label><span>ch</span><input type="number" class="calc-sim-input" data-k="ch" value="2" min="1"></label>
+                    <label><span>秒</span><input type="number" class="calc-sim-input" data-k="sec" value="10" min="1"></label>
+                </div>
+                <div class="calc-sim-out"></div>
+            `;
+            const update = () => {
+                const hz = Number(wrap.querySelector('[data-k="hz"]').value) || 0;
+                const bit = Number(wrap.querySelector('[data-k="bit"]').value) || 0;
+                const ch = Number(wrap.querySelector('[data-k="ch"]').value) || 0;
+                const sec = Number(wrap.querySelector('[data-k="sec"]').value) || 0;
+                const bits = hz * bit * ch * sec;
+                const bytes = bits / 8;
+                wrap.querySelector('.calc-sim-out').innerHTML =
+                    `${fmt(hz)} × ${fmt(bit)} × ${fmt(ch)} × ${fmt(sec)} = <strong>${fmt(bits)} bit</strong><br>÷ 8 → <strong>${fmt(bytes)} Byte</strong>（= ${fmt(bytes / 1000)} KB[1000進] / ${fmt(bytes / 1024)} KiB[1024進]）`;
+            };
+            wrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', update));
+            update();
+        } else if (kind === 'media') {
+            wrap.innerHTML = `
+                <div class="calc-sim-head">🧪 ミニ画像・動画データ量シミュレータ</div>
+                <div class="calc-sim-grid g5">
+                    <label><span>横px</span><input type="number" class="calc-sim-input" data-k="w" value="640" min="1"></label>
+                    <label><span>縦px</span><input type="number" class="calc-sim-input" data-k="h" value="480" min="1"></label>
+                    <label><span>色bit</span><input type="number" class="calc-sim-input" data-k="b" value="24" min="1"></label>
+                    <label><span>fps</span><input type="number" class="calc-sim-input" data-k="fps" value="1" min="1"></label>
+                    <label><span>秒</span><input type="number" class="calc-sim-input" data-k="sec" value="1" min="1"></label>
+                </div>
+                <div class="calc-sim-out"></div>
+            `;
+            const update = () => {
+                const w = Number(wrap.querySelector('[data-k="w"]').value) || 0;
+                const h = Number(wrap.querySelector('[data-k="h"]').value) || 0;
+                const b = Number(wrap.querySelector('[data-k="b"]').value) || 0;
+                const fps = Number(wrap.querySelector('[data-k="fps"]').value) || 1;
+                const sec = Number(wrap.querySelector('[data-k="sec"]').value) || 1;
+                const frameB = (w * h * b) / 8;
+                const totalB = frameB * fps * sec;
+                wrap.querySelector('.calc-sim-out').innerHTML =
+                    `1枚分 = ${fmt(w)}×${fmt(h)}×${fmt(b)}÷8 = <strong>${fmt(frameB)} B</strong><br>全体 = <strong>${fmt(totalB)} B</strong>（${fmt(totalB / 1000)} KB / ${fmt(totalB / 1000000)} MB）`;
+            };
+            wrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', update));
+            update();
+        } else if (kind === 'utf8') {
+            wrap.innerHTML = `
+                <div class="calc-sim-head">🧪 ミニ UTF-8 3バイト復号シミュレータ</div>
+                <div class="calc-sim-grid g1">
+                    <label><span>3バイト2進（スペース区切り）</span><input type="text" class="calc-sim-input" data-k="bin" value="11100011 10000001 10000010"></label>
+                </div>
+                <div class="calc-sim-out"></div>
+            `;
+            const update = () => {
+                const parts = wrap.querySelector('[data-k="bin"]').value.trim().split(/\s+/);
+                const out = wrap.querySelector('.calc-sim-out');
+                if (parts.length !== 3 || !/^1110[01]{4}$/.test(parts[0]) || !/^10[01]{6}$/.test(parts[1]) || !/^10[01]{6}$/.test(parts[2])) {
+                    out.textContent = '1110xxxx 10xxxxxx 10xxxxxx の形式で入力してね！';
+                    return;
+                }
+                const payload = parts[0].slice(4) + parts[1].slice(2) + parts[2].slice(2);
+                const cp = parseInt(payload, 2);
+                const hex = cp.toString(16).toUpperCase().padStart(4, '0');
+                const ch = String.fromCodePoint(cp);
+                out.innerHTML = `抽出16bit：<code>${payload.replace(/(.{4})/g, '$1 ').trim()}</code><br>符号位置：<strong>U+${hex}</strong>（文字：<strong>${escapeHtml(ch)}</strong>）`;
+            };
+            wrap.querySelector('input').addEventListener('input', update);
+            update();
+        } else if (kind === 'radix') {
+            wrap.innerHTML = `
+                <div class="calc-sim-head">🧪 ミニ2進・16進・2の補数 変換機（8bit）</div>
+                <div class="calc-sim-grid g1">
+                    <label><span>10進数（-128〜255）</span><input type="number" class="calc-sim-input" data-k="dec" value="45" min="-128" max="255"></label>
+                </div>
+                <div class="calc-sim-out"></div>
+            `;
+            const update = () => {
+                const raw = parseInt(wrap.querySelector('[data-k="dec"]').value, 10);
+                const out = wrap.querySelector('.calc-sim-out');
+                if (Number.isNaN(raw)) { out.textContent = '整数を入力してね！'; return; }
+                const clamped = Math.max(-128, Math.min(255, raw));
+                const byteVal = (clamped + 256) & 0xFF;
+                const bin = byteVal.toString(2).padStart(8, '0');
+                const hex = byteVal.toString(16).toUpperCase().padStart(2, '0');
+                const comp2 = (((~byteVal) + 1) & 0xFF).toString(2).padStart(8, '0');
+                out.innerHTML = `2進(8bit)：<code>${bin.slice(0, 4)} ${bin.slice(4)}</code> ｜ 16進：<strong>0x${hex}</strong><br>2の補数（符号反転）：<code>${comp2.slice(0, 4)} ${comp2.slice(4)}</code>`;
+            };
+            wrap.querySelector('input').addEventListener('input', update);
+            update();
+        } else if (kind === 'ratio') {
+            wrap.innerHTML = `
+                <div class="calc-sim-head">🧪 ミニ帯グラフ「割合 → 実数」検算機</div>
+                <div class="calc-sim-grid g2">
+                    <label><span>母数（合計人数）</span><input type="number" class="calc-sim-input" data-k="n" value="120" min="0"></label>
+                    <label><span>割合（%）</span><input type="number" class="calc-sim-input" data-k="p" value="35" min="0" max="100" step="0.1"></label>
+                </div>
+                <div class="calc-sim-out"></div>
+            `;
+            const update = () => {
+                const n = Number(wrap.querySelector('[data-k="n"]').value) || 0;
+                const p = Number(wrap.querySelector('[data-k="p"]').value) || 0;
+                wrap.querySelector('.calc-sim-out').innerHTML = `${fmt(n)} × ${fmt(p)} ÷ 100 = <strong>${fmt((n * p) / 100)} 人</strong>`;
+            };
+            wrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', update));
+            update();
+        } else if (kind === 'zscore') {
+            wrap.innerHTML = `
+                <div class="calc-sim-head">🧪 ミニ標準化(z)・偏差値シミュレータ</div>
+                <div class="calc-sim-grid g3">
+                    <label><span>得点</span><input type="number" class="calc-sim-input" data-k="x" value="72"></label>
+                    <label><span>平均</span><input type="number" class="calc-sim-input" data-k="m" value="56"></label>
+                    <label><span>標準偏差</span><input type="number" class="calc-sim-input" data-k="s" value="10" min="0.1" step="0.1"></label>
+                </div>
+                <div class="calc-sim-out"></div>
+            `;
+            const update = () => {
+                const x = Number(wrap.querySelector('[data-k="x"]').value) || 0;
+                const m = Number(wrap.querySelector('[data-k="m"]').value) || 0;
+                const s = Number(wrap.querySelector('[data-k="s"]').value) || 1;
+                const z = (x - m) / s;
+                const t = 50 + 10 * z;
+                wrap.querySelector('.calc-sim-out').innerHTML = `z = (${fmt(x)} − ${fmt(m)}) ÷ ${fmt(s)} = <strong>${fmt(z)}</strong> ／ 偏差値 = <strong>${fmt(t)}</strong>`;
+            };
+            wrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', update));
+            update();
+        } else {
+            wrap.innerHTML = `
+                <div class="calc-sim-head">🧪 ミニ検算ツール（式を選んで即確認）</div>
+                <div class="calc-sim-grid g3">
+                    <label><span>値 A (n)</span><input type="number" class="calc-sim-input" data-k="a" value="100"></label>
+                    <label><span>値 B</span><input type="number" class="calc-sim-input" data-k="b" value="80"></label>
+                    <label><span>計算式</span>
+                        <select class="calc-sim-input" data-k="op">
+                            <option value="sub">残差・差 (A - B)</option>
+                            <option value="div">比率・圧縮率 (A ÷ B)</option>
+                            <option value="mul">積 (A × B)</option>
+                            <option value="avg">平均 ((A + B) ÷ 2)</option>
+                            <option value="comb">総比較 n(n-1)÷2</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="calc-sim-out"></div>
+            `;
+            const update = () => {
+                const a = Number(wrap.querySelector('[data-k="a"]').value) || 0;
+                const b = Number(wrap.querySelector('[data-k="b"]').value) || 0;
+                const op = wrap.querySelector('[data-k="op"]').value;
+                const out = wrap.querySelector('.calc-sim-out');
+                if (op === 'sub') out.innerHTML = `${fmt(a)} − ${fmt(b)} = <strong>${fmt(a - b)}</strong>`;
+                else if (op === 'div') out.innerHTML = b === 0 ? '0では割れません' : `${fmt(a)} ÷ ${fmt(b)} = <strong>${fmt(a / b)}</strong>（${fmt((a / b) * 100)}%）`;
+                else if (op === 'mul') out.innerHTML = `${fmt(a)} × ${fmt(b)} = <strong>${fmt(a * b)}</strong>`;
+                else if (op === 'avg') out.innerHTML = `(${fmt(a)} + ${fmt(b)}) ÷ 2 = <strong>${fmt((a + b) / 2)}</strong>`;
+                else out.innerHTML = `${fmt(a)} × (${fmt(a)} − 1) ÷ 2 = <strong>${fmt((a * (a - 1)) / 2)}</strong>`;
+            };
+            wrap.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', update));
+            update();
+        }
+        calcBox.appendChild(wrap);
+    }
+
+    // --- 機能3：a・b正誤問題「1文ずつ ○ / × 仕分けアシスト」 ---
+    function updateAbSuggestion(card, q, sh) {
+        const st = boostState.abJudge[q.id] || { a: null, b: null };
+        const rows = card.querySelectorAll('.ab-stmt-row');
+        rows.forEach((row, idx) => {
+            const key = idx === 0 ? 'a' : 'b';
+            row.querySelectorAll('.btn-ab-j').forEach((btn) => {
+                btn.classList.toggle('active', st[key] === btn.dataset.val);
+            });
+        });
+        card.querySelectorAll('.choice-btn').forEach((cBtn) => {
+            const txt = cBtn.textContent || '';
+            const ma = txt.match(/a\s*[：:]\s*(正|誤)/);
+            const mb = txt.match(/b\s*[：:]\s*(正|誤)/);
+            cBtn.classList.remove('ab-suggested', 'ab-dim');
+            const oldTag = cBtn.querySelector('.ab-match-chip');
+            if (oldTag) oldTag.remove();
+            if (!ma || !mb || (!st.a && !st.b)) return;
+            const matchA = !st.a || ma[1] === st.a;
+            const matchB = !st.b || mb[1] === st.b;
+            if (matchA && matchB) {
+                if (st.a && st.b) {
+                    cBtn.classList.add('ab-suggested');
+                    const chip = document.createElement('span');
+                    chip.className = 'ab-match-chip';
+                    chip.textContent = '✨ 判定一致！';
+                    cBtn.appendChild(chip);
+                }
+            } else {
+                cBtn.classList.add('ab-dim');
+            }
+        });
+    }
+
+    function attachAbSorter(card, q, sh) {
+        const abBox = card.querySelector('.ab-stmt-box');
+        if (!abBox || abBox.dataset.abReady === '1') return;
+        abBox.dataset.abReady = '1';
+        if (!boostState.abJudge[q.id]) boostState.abJudge[q.id] = { a: null, b: null };
+        const tip = document.createElement('div');
+        tip.className = 'ab-sorter-tip';
+        tip.textContent = '⚖️ 1文ずつ ○ / × で仕分けると、一致する選択肢が自動で光るよ！';
+        abBox.insertBefore(tip, abBox.firstChild);
+
+        const rows = abBox.querySelectorAll('.ab-stmt-row');
+        rows.forEach((row, idx) => {
+            const key = idx === 0 ? 'a' : 'b';
+            const grp = document.createElement('div');
+            grp.className = 'ab-judge-btns';
+            [['正', '○ 正'], ['誤', '× 誤']].forEach(([val, lbl]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-ab-j ' + (val === '正' ? 'ok' : 'ng');
+                btn.dataset.val = val;
+                btn.textContent = lbl;
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    boostState.abJudge[q.id][key] = boostState.abJudge[q.id][key] === val ? null : val;
+                    updateAbSuggestion(card, q, sh);
+                });
+                grp.appendChild(btn);
+            });
+            row.appendChild(grp);
+        });
+        updateAbSuggestion(card, q, sh);
+    }
+
+    // --- 機能4：推しキャラ先生に「なぜ？」をもう1歩聞く深掘り解説 ---
+    const DEEP_WHY_RULES = [
+        { keys: ['ハフマン', '接頭語'], analogy: 'モールス信号や郵便番号と同じで「よく使う文字ほど短い住所」にすると手紙全体の長さがグッと縮む！', trap: '木を作るときに「大きい方」から合体させたり、左枝(0)/右枝(1)を途中で逆に読むケアレスミス。', mantra: '小さい2つから合体・葉だけに文字！' },
+        { keys: ['音声', 'PCM', '標本化', '量子化'], analogy: '滑らかな坂道を「等間隔の階段（標本化）」にして、各段の高さを「整数メモリの丸め（量子化）」で記録するイメージ！', trap: '単位の bit を Byte に直す最後の「÷8」忘れや、ステレオ(2ch)の掛け忘れ！', mantra: 'Hz×bit×ch×秒÷8、最後は指差し確認！' },
+        { keys: ['UTF-8', '文字化け'], analogy: '1文字を1〜4両編成の電車に分け、先頭車両で「これは3両編成！」とわかる案内札（1110 / 10 / 10）が付いている。', trap: '先頭の制御ビット（1110, 10, 10）まで誤って2進数→16進数に混ぜてしまうミス。', mantra: '案内札(1110/10/10)をはがして x だけ16bit！' },
+        { keys: ['公開鍵', '秘密鍵', '署名'], analogy: '公開鍵は「誰でも入れられる鍵付きポストの投入口」、秘密鍵は「本人だけが持つ取り出し口のカギ」！', trap: '「暗号化＝自分の公開鍵」や「署名＝相手の公開鍵」と向きが逆になってしまうミス。', mantra: '暗号＝相手の公開鍵、署名＝自分の秘密鍵！' },
+        { keys: ['正規化', '主キー', '外部キー', '更新時異常'], analogy: '全員の住所録に「部長の電話番号」を毎回コピペして書くと、部長の番号変更時に1人だけ直し忘れて事故る！だから別表に分ける。', trap: '主キーに「重複あり」や「空欄(NULL)OK」を選んでしまう基本ミス。', mantra: '1セル1値・重複なし・空欄なしが主キー！' },
+        { keys: ['排他制御', 'トランザクション'], analogy: '最後のコンサートの1席を2人が同時にポチったとき、先に触った人だけロックして順番待ちさせる「トイレの鍵」。', trap: '「高速化のためロックを外してよい」など安全性より速さを優先させるひっかけ。', mantra: '同時更新の二重事故はロック(排他制御)で防止！' },
+        { keys: ['SQL', 'JOIN', 'GROUP BY', 'WHERE'], analogy: '名簿で「まず2年A組だけ絞り(WHERE) → 部活ごとに人数を数え(GROUP BY) → 多い順に並べる(ORDER BY)」手順！', trap: 'GROUP BY の後に集計前条件を WHERE に書くなど、実行順序の勘違い。', mantra: 'FROM→WHERE→GROUP BY→ORDER BY！' },
+        { keys: ['二分探索'], analogy: '分厚い辞書で「た」を探すとき、1ページ目からめくらず真ん中を開いて半分ずつ捨てる方法。', trap: '整列していない配列にも使えると思い込むミス＆「mid + 1 / mid - 1」の書き忘れで無限ループ！', mantra: '整列済み限定！+1と-1で必ず範囲を縮める！' },
+        { keys: ['バブル', '選択', '挿入', 'ソート'], analogy: 'トランプの手札を並べ替えるとき、隣どうし交換(バブル)・最小を抜いて先頭(選択)・隙間に差込(挿入)の3流派。', trap: '外側ループが n-1 回なのか n-2 までなのか、添字「0始まり」のズレ（オフバイワン）。', mantra: '小さい3〜5個の手札で1回動かして検算！' },
+        { keys: ['2次元配列', 'フィルタ', 'Copy', 'ぼかし'], analogy: '模造紙に描いた絵の上から直接ペンキを塗りつぶすと、次のマスの見本まで汚れてしまう！だから透明フィルム(Copy)に描く。', trap: '外周マスまで 3×3 を参照して配列外エラーになるミスや Copy 未使用の直接上書き。', mantra: 'Copy分離＆外周は 1 〜 要素数-2！' },
+        { keys: ['残差', '移動平均', '回帰'], analogy: '移動平均は「スマホのブレ補正」。強い補正（幅を広げる）ほど滑らかだが、急なカーブには遅れて反応し両端が欠ける。', trap: '「幅を広げると急変への反応が速くなる」「両端欠落が減る」という逆向き記述。', mantra: '幅広＝滑らか・反応鈍い・両端欠落増！' },
+        { keys: ['相関', '因果', '交絡', 'シンプソン', '外れ値'], analogy: '「アイスの売上」と「水難事故数」は一緒に増えるけど原因は「気温(第3の要因)」。アイスを禁止しても事故は減らない！', trap: '相関係数 r が 0.9 近くあるだけで「AがBの原因」と飛びついてしまうワナ。', mantra: '相関≠因果！外れ値・U字・第3要因を疑え！' },
+        { keys: ['仮説検定', 'p値', '有意水準', '帰無仮説'], analogy: '「このサイコロは普通(差がない)」と仮置きして振ったら、偶然では 2%(p=0.02) しか起きない偏りが出た→「普通じゃない！」と棄却。', trap: 'p値が小さいのに「棄却できない」と読んだり、逆に大きいのに「差がある」と断定する逆転。', mantra: 'p < 0.05 なら「偶然じゃない＝棄却」！' },
+        { keys: ['帯グラフ', '割合', '構成比'], analogy: '「10人中8人賛成(80%)」と「100人中50人賛成(50%)」では、割合は前者が高いのに人数(実数)は後者が圧倒的に多い！', trap: '帯グラフの見た目長さ(%)だけで「人数が一番多い」と即断するひっかけ。', mantra: '帯グラフは必ず「母数×割合」で実数検算！' },
+        { keys: ['箱ひげ', 'ヒストグラム', '二峰性'], analogy: '箱ひげ図は「身長の並びを4等分したしおり」。並んだ人数や平均点、山が2つあるかまでは分からない。', trap: '箱の中央線を「平均値」と読み違えたり、山の個数が箱ひげ図で分かると思い込むミス。', mantra: '箱ひげは中央値＆四分位のみ！平均・山数はNG！' },
+        { keys: ['マルウェア', 'ソーシャル', 'フィッシング'], analogy: '部屋で水漏れしたら、雑巾で拭く前にまず元栓を閉める！ウイルス感染も同じでまずネットから切り離す。', trap: '「画面のサポート番号へ電話」「怪しいファイルだけ手動削除」を選んでしまうワナ。', mantra: '感染初動は「即ネット遮断」＆証拠保全！' },
+        { keys: ['著作', '引用', '肖像', '公衆送信'], analogy: 'レポートの引用は「自分の料理(主)に、スパイス(従)として一言添えて産地を書く」イメージ。', trap: '「学校の文化祭＝非営利だから何でもWeb公開OK」という超定番の誤解。', mantra: '非営利でも無断Web公開NG！主従・区別・出所！' },
+        { keys: ['待ち行列', 'シミュレーション'], analogy: 'レジが1台のコンビニで、前の客が会計中なら「前の客が終わった瞬間」が自分の会計スタート時刻！', trap: 'すでに窓口が空いているのに、到着時刻を無視して前の終了時刻を使ってしまうミス。', mantra: '開始＝max(到着, 前客終了)、待ち＝開始−到着！' },
+        { keys: ['パリティ', '誤り検出'], analogy: '出席番号のチェックで「各横列・各縦列に必ず偶数個の○」と決めておけば、1か所だけ消えた交差点が一発でバレる！', trap: '2ビット同時に反転すると1の個数の偶奇が変わらず見抜けない点の見落とし。', mantra: '奇数になった行×列の交点1マスが犯人！' }
+    ];
+
+    function findDeepWhy(q) {
+        const hay = `${q.unit || ''} ${q.prompt || ''} ${q.explain || ''}`;
+        for (const r of DEEP_WHY_RULES) {
+            if (r.keys.some((k) => hay.includes(k))) return r;
+        }
+        return {
+            analogy: '長い問題文は「条件カード」を1枚ずつ机に並べて確認する感覚で読むと整理しやすいよ！',
+            trap: '「正しいもの／誤っているもの」「単位」「以上／未満」の読み違いで2択まで絞ったあとに落としやすい。',
+            mantra: '条件・単位・否定語を指差し確認して消去法！'
+        };
+    }
+
+    function createDeepWhyWidget(q) {
+        const wrap = document.createElement('div');
+        wrap.className = 'deep-why-wrap';
+        const st = loadStore();
+        const ch = CHARS[st.favChar] || CHARS.penguin;
+        const info = findDeepWhy(q);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-deep-why';
+        btn.textContent = `🙋 ${ch.name}先生にもう1歩「なぜ？」を聞く`;
+        const box = document.createElement('div');
+        box.className = 'deep-why-box';
+        box.innerHTML = `
+            <div class="dw-card analogy"><strong>🧸 身近なたとえ話：</strong>${escapeHtml(info.analogy)}</div>
+            <div class="dw-card trap"><strong>🕳️ 9割が引っかかるワナ：</strong>${escapeHtml(info.trap)}</div>
+            <div class="dw-card mantra"><strong>🔑 本番3秒の合言葉：</strong>${escapeHtml(info.mantra)}</div>
+        `;
+        btn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            const open = box.classList.toggle('show');
+            btn.classList.toggle('active', open);
+            btn.textContent = open
+                ? `▲ ${ch.name}先生の解説をたたむ`
+                : `🙋 ${ch.name}先生にもう1歩「なぜ？」を聞く`;
+        });
+        wrap.appendChild(btn);
+        wrap.appendChild(box);
+        return wrap;
+    }
+
+    // --- 機能5：解説直後の「10秒ミニ確認クイズ（類題1問チャレンジ）」 ---
+    const MINI_QUIZ_BANK = [
+        { keys: ['音声', 'PCM', '標本化', '量子化'], q: '【類題】10,000Hz・8bit・モノラル(1ch)・10秒の非圧縮音声のデータ量は？', opts: ['100 KB', '800 KB', '200 KB'], ans: 0, msg: '10,000×8×1×10÷8 = 100,000 B = 100 KB！÷8を完璧に押さえたね！' },
+        { keys: ['ハフマン', '固定長'], q: '【類題】6種類の文字を最小の固定長符号で表すと1文字何bit必要？', opts: ['2 bit', '3 bit', '4 bit'], ans: 1, msg: '2^2=4 < 6 <= 2^3=8 なので最小は 3 bit！' },
+        { keys: ['UTF-8'], q: '【類題】UTF-8の3バイト文字テンプレート「1110xxxx 10xxxxxx 10xxxxxx」で文字情報に使えるxは合計何bit？', opts: ['12 bit', '16 bit', '24 bit'], ans: 1, msg: '4 + 6 + 6 = 16 bit！制御ビットを除くのがポイント！' },
+        { keys: ['補数', '2進'], q: '【類題】8bitで +3 (00000011) の「2の補数（-3）」はどれ？', opts: ['11111100', '11111101', '10000011'], ans: 1, msg: '反転 11111100 に +1 して 11111101！' },
+        { keys: ['論理', 'AND', 'OR', 'NOT'], q: '【類題】入力 A=1, B=0 のとき、出力が 1 になるゲートは？', opts: ['AND', 'OR', 'NOT A'], ans: 1, msg: 'ORは片方でも1なら出力1になるよ！' },
+        { keys: ['公開鍵', '秘密鍵', '署名'], q: '【類題】送信者Aが「デジタル署名」を作るときに使う鍵は？', opts: ['Aの秘密鍵', 'Aの公開鍵', 'Bの公開鍵'], ans: 0, msg: '署名作成は自分の秘密鍵、検証は自分の公開鍵！' },
+        { keys: ['主キー', '正規化'], q: '【類題】主キーとして絶対に守らなければならない条件は？', opts: ['重複なし・空欄(NULL)なし', '数値だけを使う'], ans: 0, msg: '各行を1つに特定するため重複も空欄もNG！' },
+        { keys: ['SQL', 'GROUP BY', 'WHERE'], q: '【類題】SQLで行を条件で絞り込んでからグループ集計する正しい並び順は？', opts: ['WHERE → GROUP BY', 'GROUP BY → WHERE'], ans: 0, msg: '先にWHEREで行を絞ってからGROUP BYで集計！' },
+        { keys: ['排他制御', 'トランザクション'], q: '【類題】在庫1個を2人が同時注文したときの二重販売を防ぐ仕組みは？', opts: ['排他制御（ロック）', 'ハフマン符号化'], ans: 0, msg: '同時更新をロックで調停する排他制御が鉄則！' },
+        { keys: ['二分探索'], q: '【類題】要素数1,000の昇順配列を二分探索するとき、最大比較回数のおよその目安は？', opts: ['約10回', '約500回', '約1,000回'], ans: 0, msg: '2^10 = 1,024 なのでわずか10回程度で見つかる！' },
+        { keys: ['バブル', '選択', '挿入', 'ソート'], q: '【類題】要素数5の配列で隣どうし全比較する標準バブルソートの比較回数は？', opts: ['10回', '15回', '25回'], ans: 0, msg: '5 × (5 - 1) ÷ 2 = 10回！' },
+        { keys: ['仮説検定', 'p値', '有意水準'], q: '【類題】有意水準5%（0.05）で p値 = 0.02 だったときの結論は？', opts: ['帰無仮説を棄却する（差あり）', '帰無仮説を棄却できない'], ans: 0, msg: 'p=0.02 < 0.05 なので偶然とは言い難く棄却する！' },
+        { keys: ['相関', '因果', '交絡'], q: '【類題】相関係数 r = 0.92 だったとき、言えることとして正しいのは？', opts: ['強い正の相関がある', '必ずXがYの原因だ'], ans: 0, msg: '相関が強いだけで因果関係は断定できない！' },
+        { keys: ['帯グラフ', '割合'], q: '【類題】A組(20人)の賛成率80%とB組(100人)の賛成率30%、実数が多いのは？', opts: ['A組（16人）', 'B組（30人）'], ans: 1, msg: '母数×割合で検算するとB組の30人の方が圧倒的に多い！' },
+        { keys: ['著作', '引用'], q: '【類題】非営利の文化祭公式Webサイトに他人の商業写真を無断掲載するのは？', opts: ['OK（非営利だから）', 'NG（公衆送信権の侵害）'], ans: 1, msg: '非営利でも不特定多数へのWeb公開(公衆送信)は無断NG！' },
+        { keys: ['マルウェア', '感染', '初動'], q: '【類題】不審なファイルを開いて感染が疑われたとき、最優先の初動は？', opts: ['LAN切断・Wi-Fiオフ', '怪しいファイルを削除して再起動'], ans: 0, msg: '被害拡大と情報流出を止めるためまずネット遮断！' },
+        { keys: ['箱ひげ'], q: '【類題】箱ひげ図から「読み取れない」ものはどれ？', opts: ['中央値・四分位範囲', '平均値・山の個数(二峰性)'], ans: 1, msg: '箱ひげ図から平均値や分布の山数は読み取れない！' },
+        { keys: ['移動平均'], q: '【類題】移動平均の日数幅を「3日 → 7日」に広げると何が起きる？', opts: ['滑らかになり急変への反応が鈍る', '急変への反応が速く鋭くなる'], ans: 0, msg: '幅が広いほどノイズが減るが、反応が鈍く両端欠落も増える！' },
+        { keys: ['待ち行列'], q: '【類題】客が「10:02到着」で前の客が「10:05終了」のとき、この客の処理開始時刻は？', opts: ['10:02', '10:05'], ans: 1, msg: '窓口が空く10:05まで待つため max(10:02, 10:05) = 10:05！' }
+    ];
+
+    function findMiniQuiz(q) {
+        const hay = `${q.unit || ''} ${q.prompt || ''} ${q.explain || ''}`;
+        for (const item of MINI_QUIZ_BANK) {
+            if (item.keys.some((k) => hay.includes(k))) return item;
+        }
+        return null;
+    }
+
+    function createMiniConfirmQuiz(q, secId, emphasize = false) {
+        const item = findMiniQuiz(q);
+        const wrap = document.createElement('div');
+        wrap.className = 'mini-quiz-wrap';
+        if (!item) return wrap;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-mini-quiz-open' + (emphasize ? ' emphasize' : '');
+        btn.textContent = '⚡ 10秒ミニ確認クイズ（類題1問）';
+        const box = document.createElement('div');
+        box.className = 'mini-quiz-box';
+        const optsHtml = item.opts.map((o, i) => `<button type="button" class="mq-opt-btn" data-mi="${i}">${escapeHtml(o)}</button>`).join('');
+        box.innerHTML = `<div class="mq-q">${escapeHtml(item.q)}</div><div class="mq-opts">${optsHtml}</div><div class="mq-res"></div>`;
+        btn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            const open = box.classList.toggle('show');
+            btn.classList.toggle('active', open);
+        });
+        box.querySelectorAll('.mq-opt-btn').forEach((ob) => {
+            ob.addEventListener('click', () => {
+                const pick = Number(ob.dataset.mi);
+                const resEl = box.querySelector('.mq-res');
+                box.querySelectorAll('.mq-opt-btn').forEach((b) => b.classList.remove('ok', 'ng'));
+                if (pick === item.ans) {
+                    ob.classList.add('ok');
+                    if (cfg && cfg.sound) cfg.sound.playSuccess();
+                    resEl.className = 'mq-res ok';
+                    resEl.textContent = `🎉 定着OK！${item.msg}`;
+                } else {
+                    ob.classList.add('ng');
+                    if (cfg && cfg.sound) cfg.sound.playAlert();
+                    resEl.className = 'mq-res ng';
+                    resEl.textContent = '惜しい！もう1度だけ選択肢を比べてみよう！';
+                }
+            });
+        });
+        wrap.appendChild(btn);
+        wrap.appendChild(box);
+        return wrap;
+    }
+
+    // --- 機能6：図表タップ拡大ズーム ---
+    function closeVisualZoom() {
+        const modal = $('boost-zoom-modal');
+        if (modal) modal.classList.remove('show');
+    }
+
+    function openVisualZoom(targetEl, labelText) {
+        if (!targetEl) return;
+        let modal = $('boost-zoom-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'boost-zoom-modal';
+            modal.className = 'boost-zoom-modal';
+            modal.innerHTML = `
+                <div class="boost-zoom-card" role="dialog" aria-modal="true" aria-label="図表拡大表示">
+                    <div class="boost-zoom-head">
+                        <strong id="boost-zoom-title">🔍 図表の拡大表示</strong>
+                        <button type="button" id="btn-zoom-close" class="gl-pop-close">✕ 閉じる</button>
+                    </div>
+                    <div id="boost-zoom-body" class="boost-zoom-body"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeVisualZoom();
+            });
+            const cb = modal.querySelector('#btn-zoom-close');
+            if (cb) cb.addEventListener('click', closeVisualZoom);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeVisualZoom();
+            });
+        }
+        const tEl = modal.querySelector('#boost-zoom-title');
+        const bEl = modal.querySelector('#boost-zoom-body');
+        if (tEl) tEl.textContent = `🔍 ${labelText || '図表の拡大表示'}`;
+        if (bEl) {
+            bEl.innerHTML = '';
+            const clone = targetEl.cloneNode(true);
+            clone.querySelectorAll('.btn-zoom-visual').forEach((x) => x.remove());
+            // SVG内のID重複衝突を回避
+            let idIdx = 0;
+            const idMap = {};
+            clone.querySelectorAll('svg [id]').forEach((node) => {
+                const oldId = node.getAttribute('id');
+                if (!oldId) return;
+                const newId = `zoom_${oldId}_${++idIdx}`;
+                idMap[oldId] = newId;
+                node.setAttribute('id', newId);
+            });
+            if (Object.keys(idMap).length > 0) {
+                clone.querySelectorAll('svg *').forEach((node) => {
+                    ['marker-end', 'marker-start', 'fill', 'stroke', 'clip-path', 'filter'].forEach((attr) => {
+                        const v = node.getAttribute(attr);
+                        if (!v || !v.includes('url(#')) return;
+                        let nv = v;
+                        Object.entries(idMap).forEach(([o, n]) => {
+                            nv = nv.split(`url(#${o})`).join(`url(#${n})`);
+                        });
+                        if (nv !== v) node.setAttribute(attr, nv);
+                    });
+                });
+            }
+            bEl.appendChild(clone);
+        }
+        modal.classList.add('show');
+        if (cfg && cfg.sound) cfg.sound.playClick();
+    }
+
+    function attachVisualZoom() {
+        const content = $('passage-content');
+        if (!content) return;
+        content.querySelectorAll('.svg-frame').forEach((frame) => {
+            if (frame.dataset.zoomReady === '1') return;
+            frame.dataset.zoomReady = '1';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-zoom-visual';
+            btn.textContent = '🔍 拡大';
+            const cap = frame.querySelector('.fig-cap');
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openVisualZoom(frame, cap ? cap.textContent.trim() : '図表の拡大表示');
+            });
+            frame.appendChild(btn);
+        });
+        content.querySelectorAll('table.exam-table').forEach((tbl) => {
+            if (tbl.dataset.zoomReady === '1') return;
+            tbl.dataset.zoomReady = '1';
+            const bar = document.createElement('div');
+            bar.className = 'tbl-zoom-bar';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-zoom-visual inline';
+            btn.textContent = '🔍 表を拡大表示';
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openVisualZoom(tbl, '表の拡大表示');
+            });
+            bar.appendChild(btn);
+            tbl.parentElement.insertBefore(bar, tbl);
         });
     }
 
@@ -3315,6 +4017,8 @@
         onShowTitle() {
             boostState.inExam = false;
             closeGlossaryPop();
+            stopInlineTraceAuto();
+            closeVisualZoom();
             renderExamTsumiGear();
             hideCheer();
             renderTitleHub();
@@ -3323,7 +4027,9 @@
         onStartExam(mode) {
             boostState.inExam = true;
             closeGlossaryPop();
-            boostState.gearFolded = window.innerWidth <= 820;
+            stopInlineTraceAuto();
+            closeVisualZoom();
+            boostState.gearFolded = true;
             boostState.gearMsgSet = false;
             ensureExamTsumiGear();
             renderExamTsumiGear();
@@ -3340,6 +4046,7 @@
             boostState.focusIdxBySec = {};
             boostState.formulaOpen = {};
             boostState.moyaSessionOk = {};
+            boostState.abJudge = {};
             boostState.glossaryOn = false;
             boostState.dnclRubyOn = false;
             // 大問別起動時に「大問別もガイド付き」チェックがONなら自動ガイドON、それ以外はOFF初期化（ガイドフル起動時は直後にtrue化）
@@ -3378,6 +4085,8 @@
 
         onPassageRendered(secId) {
             closeGlossaryPop();
+            stopInlineTraceAuto();
+            closeVisualZoom();
             enhancePassage(secId);
         },
 
@@ -3418,6 +4127,8 @@
         onSubmitResult(res) {
             boostState.inExam = false;
             closeGlossaryPop();
+            stopInlineTraceAuto();
+            closeVisualZoom();
             renderExamTsumiGear();
             hideCheer();
             renderResultBoostPanel(res);
