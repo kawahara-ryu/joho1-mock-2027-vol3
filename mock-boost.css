@@ -2966,3 +2966,275 @@ body.boost-gachi-mode .btn-hl-tool.study-toggle {
     .course-preset-bar { padding: 6px 8px; }
     .lab-sel-target, .lab-huff-sel { max-width: 160px; }
 }
+
+/* ============================================================================
+   🕸️ 第5弾「究極のわかりやすさ」5大アップグレード UI スタイル (v6.0)
+   ============================================================================ */
+
+body.boost-gachi-mode .boost-dir-pill { display: none !important; }
+
+/* 機能1：新4ミニ実験室（サブネット / パリティ / モンテカルロ / 統計） */
+.lab-sn-mask {
+    background: #0F172A;
+    color: #CBD5E1;
+    border: 1px solid #475569;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: "JetBrains Mono", Consolas, monospace;
+}
+.lab-sn-mask.active {
+    background: #1E3A8A;
+    border-color: #38BDF8;
+    color: #FEF08A;
+}
+.lab-sn-grid {
+    background: #020617;
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.71rem;
+    color: #E2E8F0;
+    margin-bottom: 5px;
+    overflow-x: auto;
+}
+.lab-sn-grid code { color: #7DD3FC; }
+.lab-sn-res { font-size: 0.74rem; font-weight: 900; }
+.lab-sn-res.ok { color: #6EE7B7; }
+.lab-sn-res.ng { color: #FDA4AF; }
+
+.lab-parity-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    max-width: 280px;
+    margin: 4px 0 6px;
+}
+.lab-p-hdr, .lab-p-sum {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #93C5FD;
+    padding: 4px 2px;
+}
+.lab-p-sum {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    border-radius: 6px;
+    color: #6EE7B7;
+}
+.lab-p-sum.err {
+    background: rgba(244, 63, 94, 0.28);
+    border-color: #FB7185;
+    color: #FFE4E6;
+}
+.lab-p-cell {
+    background: #0F172A;
+    color: #F8FAFC;
+    border: 1.5px solid #475569;
+    border-radius: 6px;
+    padding: 6px 0;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.88rem;
+    font-weight: 900;
+    cursor: pointer;
+}
+.lab-p-cell.err {
+    background: rgba(244, 63, 94, 0.18);
+    border-color: #FB7185;
+}
+.lab-p-cell.culprit {
+    background: #B91C1C;
+    border-color: #FACC15;
+    color: #FEF08A;
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55);
+}
+
+.lab-monte-flex {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.lab-monte-cv {
+    border: 2px solid #38BDF8;
+    border-radius: 8px;
+    background: #020617;
+    flex-shrink: 0;
+}
+.lab-monte-side { flex: 1; min-width: 140px; }
+.lab-stat-svg {
+    width: 100%;
+    max-width: 280px;
+    background: #020617;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    display: block;
+    margin: 4px 0 6px;
+}
+
+/* 機能2：全選択肢（正解＋全ハズレ）完全解剖 */
+.anatomy-wrap { margin-top: 7px; }
+.btn-anatomy-open {
+    background: rgba(30, 58, 138, 0.42);
+    color: #BAE6FD;
+    border: 1.5px solid rgba(96, 165, 250, 0.65);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.74rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+}
+.btn-anatomy-open.active { background: #1E3A8A; color: #FEF08A; }
+.anatomy-box {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 6px;
+}
+.anatomy-box.show { display: flex; }
+.anatomy-row {
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 0.74rem;
+    line-height: 1.46;
+}
+.anatomy-row.ok {
+    background: rgba(16, 185, 129, 0.14);
+    border-left: 3px solid #34D399;
+    color: #ECFDF5;
+}
+.anatomy-row.ng {
+    background: rgba(244, 63, 94, 0.11);
+    border-left: 3px solid #FB7185;
+    color: #FFE4E6;
+}
+.anatomy-opt { font-weight: 800; margin-bottom: 2px; word-break: break-word; }
+.anatomy-badge {
+    display: inline-block;
+    border-radius: 4px;
+    padding: 0 5px;
+    margin-right: 4px;
+    font-size: 0.68rem;
+    font-weight: 900;
+    background: rgba(255,255,255,0.12);
+}
+.anatomy-mark { margin-right: 4px; color: #FEF08A; font-family: "JetBrains Mono", monospace; }
+.anatomy-reason { color: #E2E8F0; font-size: 0.72rem; }
+
+/* 機能3：条件＆図表だけスッキリ抽出ビュー */
+#passage-content.compact-passage-on .exam-dialog:not(.dlg-expanded) {
+    max-height: 36px;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    border: 1px dashed #38BDF8;
+    opacity: 0.85;
+}
+#passage-content.compact-passage-on .exam-dialog:not(.dlg-expanded)::after {
+    content: "💬 会話を折りたたみ中（タップで開く）";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    background: rgba(15, 23, 47, 0.96);
+    color: #7DD3FC;
+    font-size: 0.75rem;
+    font-weight: 900;
+}
+#passage-content.compact-passage-on .exam-dialog.dlg-expanded {
+    cursor: pointer;
+    border: 1px solid #38BDF8;
+}
+
+/* 機能4：双方向リンク ふんわり点灯＆方向ピル */
+.boost-soft-link {
+    outline: 2.5px solid rgba(56, 189, 248, 0.85);
+    outline-offset: 3px;
+    border-radius: 8px;
+    box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.18);
+    transition: box-shadow 0.25s ease;
+}
+.boost-dir-pill {
+    position: fixed;
+    left: 24px;
+    bottom: 68px;
+    z-index: 280;
+    background: linear-gradient(135deg, #0284C7, #4F46E5);
+    color: #FEF08A;
+    border: 2px solid #FACC15;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.76rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    display: none;
+}
+.boost-dir-pill.show { display: inline-flex; align-items: center; }
+
+/* 機能5：3部作横断 6章レーダーチャート */
+.boost-radar-card {
+    margin-top: 10px;
+    background: linear-gradient(135deg, rgba(12, 24, 52, 0.95), rgba(14, 116, 144, 0.22));
+    border: 1.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 12px;
+    padding: 12px 14px;
+}
+.boost-radar-card h4 { margin: 0 0 8px; font-size: 0.88rem; color: #7DD3FC; }
+.radar-flex {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+.radar-svg {
+    width: 230px;
+    max-width: 100%;
+    height: auto;
+    flex-shrink: 0;
+    margin: 0 auto;
+}
+.radar-chips {
+    flex: 1;
+    min-width: 200px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+.radar-chip {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 0.72rem;
+}
+.radar-chip.good { border-color: rgba(52, 211, 153, 0.55); color: #A7F3D0; }
+.radar-chip.weak { border-color: rgba(251, 113, 133, 0.55); color: #FECDD3; }
+.radar-chip.empty { color: #94A3B8; }
+.radar-chip strong { font-family: "JetBrains Mono", Consolas, monospace; color: #FEF08A; }
+.radar-chip small { font-family: "JetBrains Mono", Consolas, monospace; opacity: 0.8; }
+.radar-tip {
+    margin-top: 8px;
+    font-size: 0.76rem;
+    color: #E2E8F0;
+    background: rgba(2, 6, 23, 0.55);
+    border-left: 3px solid #38BDF8;
+    border-radius: 6px;
+    padding: 6px 9px;
+}
+
+@media (max-width: 640px) {
+    .radar-chips { min-width: 0; width: 100%; }
+}

@@ -414,7 +414,10 @@
         coursePreset: 'normal', // 'deep' | 'normal' | 'gachi'
         gachiMode: false,
         trapMarkOn: false,
-        labOpen: {}           // qId -> boolean
+        labOpen: {},          // qId -> boolean
+        // 🕸️ 第5弾「究極のわかりやすさ」5大アップグレード (v6.0) 状態
+        compactPassageOn: false,
+        dirPillTimer: null
     };
 
     // ===== ユーティリティ =====
@@ -472,7 +475,8 @@
             history: [],
             wrongBank: {},
             moyaBank: {},
-            missTags: {}
+            missTags: {},
+            chapterStats: {}
         };
     }
 
@@ -487,7 +491,8 @@
                 history: Array.isArray(parsed.history) ? parsed.history : [],
                 wrongBank: parsed.wrongBank || {},
                 moyaBank: parsed.moyaBank || {},
-                missTags: parsed.missTags || {}
+                missTags: parsed.missTags || {},
+                chapterStats: parsed.chapterStats || {}
             });
         } catch (_) {
             return defaultStore();
@@ -1118,6 +1123,7 @@
         hub.innerHTML = `
             ${revengeHtml}
             ${moyaHtml}
+            ${buildChapterRadarCardHtml(true)}
             <div class="boost-guide-banner" id="boost-guide-launch-box">
                 <div class="boost-guide-info">
                     <div class="boost-guide-title">🐣 基礎が不安・初めて解く人向け「初心者並走ガイドモード」</div>
@@ -2446,6 +2452,7 @@
             </div>
             ${buildResultMoyaBannerHtml()}
             <div class="boost-card purple" id="boost-miss-strategy-card"></div>
+            ${buildChapterRadarCardHtml(false)}
         `;
 
         refreshMissStrategyCard(res);
@@ -2992,6 +2999,19 @@
         } else if (!hasDncl && existRuby) {
             existRuby.remove();
         }
+        if (!$('btn-compact-passage-toggle')) {
+            const cBtn = document.createElement('button');
+            cBtn.type = 'button';
+            cBtn.id = 'btn-compact-passage-toggle';
+            cBtn.className = 'btn-hl-tool study-toggle';
+            cBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.compactPassageOn = !boostState.compactPassageOn;
+                applyCompactPassageMode();
+            });
+            left.appendChild(cBtn);
+        }
+        applyCompactPassageMode();
         syncStudyToolbarUI(secId);
     }
 
@@ -3320,8 +3340,13 @@
                     if (cfg && cfg.state && cfg.state.lastResult) refreshMissStrategyCard(cfg.state.lastResult);
                 }));
             }
+            // v6.0 機能2：全選択肢（正解＋全ハズレ）完全解剖テーブル
+            if (!card.querySelector('.anatomy-wrap')) {
+                const anchorA = card.querySelector('.miss-tag-row') || card.querySelector('.mini-quiz-wrap') || card.querySelector('.deep-why-wrap') || card.querySelector('.moya-check-row') || expEl;
+                anchorA.insertAdjacentElement('afterend', createAllChoiceAnatomyWidget(q, sh));
+            }
         });
-        // v3.0 機能3：a・b正誤問題 / v4.0 機能2：選択肢の違い強調 / v4.0 機能3：3ステップ思考レシピ
+        // v3.0 機能3：a・b正誤問題 / v4.0 機能2：選択肢の違い強調 / v4.0 機能3：3ステップ思考レシピ / v6.0 機能4：双方向リンク
         document.querySelectorAll('#questions-list .q-card[data-qid]').forEach((card) => {
             const qId = card.dataset.qid;
             const q = (sec.questions || []).find((x) => x.id === qId);
@@ -3337,8 +3362,10 @@
             }
             // v5.0 機能2：引っかけ注意語の自動強調マーカー
             applyTrapWordHighlight(card);
-            // v5.0 機能3：4大ラスボス単元「触って納得！ミニ実験室」
+            // v5.0 機能3：8種「触って納得！ミニ実験室」
             attachMiniLab(card, q);
+            // v6.0 機能4：双方向リンク（設問タップで左ペイン対応図表がふんわり点灯）
+            bindCardSoftLink(card, q);
         });
         // v5.0 機能5：大問クリア直後の「この大問で手に入れた3つの武器」
         mountSectionWeaponsCard(sec);
@@ -3376,6 +3403,11 @@
             }
             if (!d.isCorrect && !card.querySelector('.miss-tag-row')) {
                 card.appendChild(createMissTagRow(d.q, () => refreshMissStrategyCard(res)));
+            }
+            // v6.0 機能2：全選択肢（正解＋全ハズレ）完全解剖テーブル
+            if (!card.querySelector('.anatomy-wrap')) {
+                const shA = cfg.state.shuffledMap && cfg.state.shuffledMap[d.q.id];
+                if (shA) card.appendChild(createAllChoiceAnatomyWidget(d.q, shA));
             }
             // v5.0 機能4：結果画面「ここが証拠！」図表・DNCLインライン覗き見
             if (!card.querySelector('.ev-peek-wrap')) {
@@ -4468,9 +4500,12 @@
             boostState.dnclRubyOn = false;
             boostState.trapMarkOn = false;
             boostState.focusMode = false;
+            boostState.compactPassageOn = false;
             if (curSec) boostState.secMapOpen[curSec] = false;
             closeGlossaryPop();
             stopInlineTraceAuto();
+            hideDirPill();
+            applyCompactPassageMode();
             document.body.classList.add('boost-gachi-mode');
             if (cfg && cfg.state && cfg.state.mode !== 'drill') cfg.state.timerPaused = false;
         } else {
@@ -4572,9 +4607,13 @@
         });
     }
 
-    // --- 機能3：4大ラスボス単元「触って納得！ミニ実験室」 ---
+    // --- 機能3：8種ラスボス単元「触って納得！ミニ実験室」 ---
     function detectMiniLabKind(q) {
         const hay = `${q.unit || ''} ${q.prompt || ''}`;
+        if (/サブネット|IPv4|ネットワーク部/.test(hay)) return 'subnet';
+        if (/パリティ|誤り検出|誤り訂正/.test(hay)) return 'parity';
+        if (/モンテカルロ|四分円|円周率/.test(hay)) return 'monte';
+        if (/移動平均|外れ値|残差|散布図|相関係数/.test(hay)) return 'stat_vis';
         if (/論理回路|ゲート|ド・モルガン|\bAND\b|\bOR\b|\bNOT\b/.test(hay)) return 'logic';
         if (/二分探索|bsearch/.test(hay)) return 'bsearch';
         if (/ハフマン|接頭語/.test(hay)) return 'huffman';
@@ -4776,6 +4815,220 @@
                 });
             });
             paint();
+            return;
+        }
+
+        if (kind === 'subnet') {
+            let ip2 = 200, maskBits = 24;
+            const IP1 = 25;
+            const toBin8 = (n) => (n & 255).toString(2).padStart(8, '0');
+            box.innerHTML = `
+                <div class="lab-title">🌐 サブネットAND実験（同一ネットワークか一発判定！）</div>
+                <div class="lab-ctrl-row">
+                    <select class="calc-sim-input lab-sn-ip2" aria-label="比較IP">
+                        <option value="200">相手IP: 192.168.10.200</option>
+                        <option value="140">相手IP: 192.168.10.140</option>
+                        <option value="100">相手IP: 192.168.10.100</option>
+                    </select>
+                    <button type="button" class="lab-sn-mask active" data-m="24">/24 (255.255.255.0)</button>
+                    <button type="button" class="lab-sn-mask" data-m="25">/25 (255.255.255.128)</button>
+                </div>
+                <div class="lab-subnet-out"></div>
+            `;
+            const paint = () => {
+                const mask4 = maskBits === 24 ? 0 : 128;
+                const nw1 = IP1 & mask4;
+                const nw2 = ip2 & mask4;
+                const same = nw1 === nw2;
+                box.querySelectorAll('.lab-sn-mask').forEach((b) => b.classList.toggle('active', Number(b.dataset.m) === maskBits));
+                box.querySelector('.lab-subnet-out').innerHTML = `
+                    <div class="lab-sn-grid">
+                        <div>自分(.25)：<code>${toBin8(IP1)}</code> AND <code>${toBin8(mask4)}</code> = <strong>${nw1}</strong></div>
+                        <div>相手(.${ip2})：<code>${toBin8(ip2)}</code> AND <code>${toBin8(mask4)}</code> = <strong>${nw2}</strong></div>
+                    </div>
+                    <div class="lab-sn-res ${same ? 'ok' : 'ng'}">${same ? '✅ 第4オクテットのNW部が一致 → 同じネットワーク！' : '❌ 第4オクテットのNW部が不一致 → 別ネットワーク（ルータ経由）！'}</div>
+                `;
+            };
+            box.querySelector('.lab-sn-ip2').addEventListener('change', (e) => { ip2 = Number(e.target.value); paint(); });
+            box.querySelectorAll('.lab-sn-mask').forEach((b) => b.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                maskBits = Number(b.dataset.m); paint();
+            }));
+            paint();
+            return;
+        }
+
+        if (kind === 'parity') {
+            const orig = [[1, 0, 1], [0, 1, 1], [1, 1, 0]];
+            const grid = orig.map((r) => r.slice());
+            box.innerHTML = `
+                <div class="lab-title">🎯 水平垂直パリティ 1ビット誤り発見実験（マスを押して反転！）</div>
+                <div class="lab-parity-wrap"></div>
+                <div class="lab-msg lab-p-msg"></div>
+                <div class="lab-ctrl-row"><button type="button" class="it-ctrl-btn lab-p-reset">↻ 全部もとに戻す</button></div>
+            `;
+            const paint = () => {
+                let flips = 0;
+                const rowErr = [0, 1, 2].map((r) => (grid[r].reduce((a, b) => a + b, 0) % 2) === 1);
+                const colErr = [0, 1, 2].map((c) => ((grid[0][c] + grid[1][c] + grid[2][c]) % 2) === 1);
+                for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (grid[r][c] !== orig[r][c]) flips++;
+                const rErrCnt = rowErr.filter(Boolean).length;
+                const cErrCnt = colErr.filter(Boolean).length;
+
+                let html = '<div class="lab-parity-grid">';
+                html += '<div class="lab-p-hdr"></div><div class="lab-p-hdr">列1</div><div class="lab-p-hdr">列2</div><div class="lab-p-hdr">列3</div><div class="lab-p-hdr">行偶奇</div>';
+                for (let r = 0; r < 3; r++) {
+                    html += `<div class="lab-p-hdr">行${r + 1}</div>`;
+                    for (let c = 0; c < 3; c++) {
+                        const isCulprit = rErrCnt === 1 && cErrCnt === 1 && rowErr[r] && colErr[c];
+                        const isErrLine = rowErr[r] || colErr[c];
+                        html += `<button type="button" class="lab-p-cell${isErrLine ? ' err' : ''}${isCulprit ? ' culprit' : ''}" data-r="${r}" data-c="${c}">${grid[r][c]}</button>`;
+                    }
+                    html += `<div class="lab-p-sum${rowErr[r] ? ' err' : ''}">${rowErr[r] ? '奇!' : '偶'}</div>`;
+                }
+                html += '<div class="lab-p-hdr">列偶奇</div>';
+                for (let c = 0; c < 3; c++) {
+                    html += `<div class="lab-p-sum${colErr[c] ? ' err' : ''}">${colErr[c] ? '奇!' : '偶'}</div>`;
+                }
+                html += '<div class="lab-p-hdr">✓</div></div>';
+                box.querySelector('.lab-parity-wrap').innerHTML = html;
+                const msgEl = box.querySelector('.lab-p-msg');
+                if (flips === 0) msgEl.textContent = '全行・全列の1の個数が偶数（正常）！どれか1マスを押して壊してみよう！';
+                else if (rErrCnt === 1 && cErrCnt === 1) msgEl.textContent = `🎯 犯人特定！（${rowErr.indexOf(true) + 1}行目 × ${colErr.indexOf(true) + 1}列目）の交差点1ビットが反転！`;
+                else msgEl.textContent = `⚠️ ${flips}マス反転中：複数ビット同時反転は偶奇が戻り1か所特定できない（限界）！`;
+                box.querySelectorAll('.lab-p-cell').forEach((cell) => {
+                    cell.addEventListener('click', () => {
+                        if (cfg && cfg.sound) cfg.sound.playClick();
+                        const r = Number(cell.dataset.r), c = Number(cell.dataset.c);
+                        grid[r][c] = grid[r][c] ? 0 : 1;
+                        paint();
+                    });
+                });
+            };
+            box.querySelector('.lab-p-reset').addEventListener('click', () => {
+                for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) grid[r][c] = orig[r][c];
+                paint();
+            });
+            paint();
+            return;
+        }
+
+        if (kind === 'monte') {
+            let total = 0, inside = 0;
+            box.innerHTML = `
+                <div class="lab-title">🎲 モンテカルロ法 π近似ライブ散布実験（四分円×4）</div>
+                <div class="lab-monte-flex">
+                    <canvas class="lab-monte-cv" width="150" height="150"></canvas>
+                    <div class="lab-monte-side">
+                        <div class="lab-ctrl-row">
+                            <button type="button" class="it-ctrl-btn accent lab-m-add" data-n="10">+10点</button>
+                            <button type="button" class="it-ctrl-btn accent lab-m-add" data-n="100">+100点</button>
+                            <button type="button" class="it-ctrl-btn lab-m-add" data-n="500">+500点</button>
+                            <button type="button" class="it-ctrl-btn lab-m-reset">↻</button>
+                        </div>
+                        <div class="lab-msg lab-m-msg">点を打って 3.14 に近づく様子を見てみよう！</div>
+                    </div>
+                </div>
+            `;
+            const cv = box.querySelector('.lab-monte-cv');
+            const ctx = cv.getContext('2d');
+            const resetCanvas = () => {
+                total = 0; inside = 0;
+                ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, 150, 150);
+                ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, 150, 150, -Math.PI / 2, 0); ctx.stroke();
+                box.querySelector('.lab-m-msg').textContent = '全0点 ｜ ボタンを押してランダム点を打とう！';
+            };
+            const addDots = (n) => {
+                for (let i = 0; i < n; i++) {
+                    const x = Math.random(), y = Math.random();
+                    const isIn = (x * x + y * y) <= 1;
+                    total++; if (isIn) inside++;
+                    ctx.fillStyle = isIn ? '#22D3EE' : '#FB7185';
+                    ctx.fillRect(Math.floor(x * 149), Math.floor((1 - y) * 149), 2, 2);
+                }
+                const piEst = (4 * inside) / total;
+                box.querySelector('.lab-m-msg').innerHTML = `全体: <strong>${total}</strong> ／ 円内: <strong>${inside}</strong><br>4 × ${inside} ÷ ${total} = <strong>π ≈ ${piEst.toFixed(3)}</strong>`;
+            };
+            box.querySelectorAll('.lab-m-add').forEach((b) => b.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playLightOn();
+                addDots(Number(b.dataset.n));
+            }));
+            box.querySelector('.lab-m-reset').addEventListener('click', resetCanvas);
+            resetCanvas();
+            return;
+        }
+
+        if (kind === 'stat_vis') {
+            let mode = 'outlier', hasOut = false, maWin = 3;
+            const BASE_PTS = [[1, 2], [2, 3.2], [3, 4.1], [4, 5.0], [5, 6.2]];
+            const OUT_PT = [6, 0.4];
+            const SERIES = [20, 48, 22, 55, 30, 62, 34];
+            const calcR = (pts) => {
+                const n = pts.length;
+                const mx = pts.reduce((a, p) => a + p[0], 0) / n;
+                const my = pts.reduce((a, p) => a + p[1], 0) / n;
+                let sxy = 0, sxx = 0, syy = 0;
+                pts.forEach((p) => { const dx = p[0] - mx, dy = p[1] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; });
+                return (sxx && syy) ? sxy / Math.sqrt(sxx * syy) : 0;
+            };
+            box.innerHTML = `
+                <div class="lab-title">📈 外れ値1点＆移動平均ライブ実験</div>
+                <div class="lab-ctrl-row">
+                    <button type="button" class="lab-sql-btn lab-sv-tab active" data-m="outlier">外れ値でr激変</button>
+                    <button type="button" class="lab-sql-btn lab-sv-tab" data-m="ma">移動平均の幅比較</button>
+                </div>
+                <div class="lab-sv-ctrl"></div>
+                <div class="lab-sv-view"></div>
+            `;
+            const paint = () => {
+                box.querySelectorAll('.lab-sv-tab').forEach((b) => b.classList.toggle('active', b.dataset.m === mode));
+                const ctrl = box.querySelector('.lab-sv-ctrl');
+                const view = box.querySelector('.lab-sv-view');
+                if (mode === 'outlier') {
+                    const pts = hasOut ? [...BASE_PTS, OUT_PT] : BASE_PTS;
+                    const r = calcR(pts);
+                    ctrl.innerHTML = `<button type="button" class="it-ctrl-btn ${hasOut ? 'play playing' : 'accent'} lab-sv-outbtn">${hasOut ? '外れ値1点を外す' : '＋ 右下に外れ値1点を追加'}</button>`;
+                    const dots = pts.map((p, i) => {
+                        const cx = 24 + p[0] * 34;
+                        const cy = 96 - p[1] * 12;
+                        const isOut = hasOut && i === pts.length - 1;
+                        return `<circle cx="${cx}" cy="${cy}" r="${isOut ? 6 : 4.5}" fill="${isOut ? '#FB7185' : '#22D3EE'}" stroke="#FFF" stroke-width="1.2"/>`;
+                    }).join('');
+                    view.innerHTML = `
+                        <svg viewBox="0 0 260 110" class="lab-stat-svg"><line x1="20" y1="98" x2="245" y2="98" stroke="#64748B"/><line x1="20" y1="10" x2="20" y2="98" stroke="#64748B"/>${dots}</svg>
+                        <div class="lab-msg">相関係数 r = <strong>${r.toFixed(3)}</strong>（${hasOut ? '⚠️ たった1点の外れ値で相関が激減！' : 'きれいな正の相関！右下の追加ボタンを押してみよう'}）</div>
+                    `;
+                    ctrl.querySelector('.lab-sv-outbtn').addEventListener('click', () => {
+                        if (cfg && cfg.sound) cfg.sound.playClick();
+                        hasOut = !hasOut; paint();
+                    });
+                } else {
+                    ctrl.innerHTML = `<div class="lab-ctrl-row"><button type="button" class="lab-sql-btn lab-sv-ma${maWin === 3 ? ' active' : ''}" data-w="3">3日移動平均</button><button type="button" class="lab-sql-btn lab-sv-ma${maWin === 5 ? ' active' : ''}" data-w="5">5日移動平均</button></div>`;
+                    const half = Math.floor(maWin / 2);
+                    const rawPts = SERIES.map((v, i) => `${30 + i * 32},${98 - v}`).join(' ');
+                    const maCoords = [];
+                    for (let i = half; i < SERIES.length - half; i++) {
+                        let sum = 0;
+                        for (let k = -half; k <= half; k++) sum += SERIES[i + k];
+                        maCoords.push(`${30 + i * 32},${98 - (sum / maWin)}`);
+                    }
+                    const missing = half * 2;
+                    view.innerHTML = `
+                        <svg viewBox="0 0 260 110" class="lab-stat-svg"><polyline points="${rawPts}" fill="none" stroke="#64748B" stroke-width="2" stroke-dasharray="3,2"/><polyline points="${maCoords.join(' ')}" fill="none" stroke="#FACC15" stroke-width="3"/></svg>
+                        <div class="lab-msg">${maWin}日移動平均：計算できるのは <strong>${SERIES.length - missing}/${SERIES.length}日</strong>（両端欠落 ${missing}日）。幅が広いほど滑らか＆反応鈍化！</div>
+                    `;
+                    ctrl.querySelectorAll('.lab-sv-ma').forEach((b) => b.addEventListener('click', () => {
+                        if (cfg && cfg.sound) cfg.sound.playClick();
+                        maWin = Number(b.dataset.w); paint();
+                    }));
+                }
+            };
+            box.querySelectorAll('.lab-sv-tab').forEach((b) => b.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                mode = b.dataset.m; paint();
+            }));
+            paint();
         }
     }
 
@@ -4930,6 +5183,239 @@
         else listEl.insertBefore(card, listEl.firstChild);
     }
 
+    // ========================================================================
+    // 🕸️ 第5弾「究極のわかりやすさ」残る4機能 (v6.0)
+    //  2. 全選択肢（正解＋全ハズレ）完全解剖テーブル
+    //  3. 条件＆図表だけスッキリ抽出ビュー（会話折りたたみ）
+    //  4. 双方向リンク（設問タップで左ペイン対応図表がふんわり点灯＆方向ピル）
+    //  5. 3部作横断「6章・弱点レーダーチャート」
+    // ========================================================================
+
+    // --- 機能2：全選択肢（正解＋全ハズレ）完全解剖テーブル ---
+    function createAllChoiceAnatomyWidget(q, sh) {
+        const wrap = document.createElement('div');
+        wrap.className = 'anatomy-wrap';
+        if (!sh || !Array.isArray(sh.opts) || sh.opts.length < 2) return wrap;
+        const marks = ['⓪', '①', '②', '③', '④', '⑤', '⑥', '⑦'];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-anatomy-open';
+        btn.textContent = `📋 全${sh.opts.length}選択肢の○×解剖を見る`;
+        const box = document.createElement('div');
+        box.className = 'anatomy-box';
+        let built = false;
+        btn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            if (!built) {
+                built = true;
+                const firstExp = String(q.explain || '').split(/(?<=。)/)[0] || String(q.explain || '');
+                const rowsHtml = sh.opts.map((opt, idx) => {
+                    const isAns = Array.isArray(sh.ansList) && sh.ansList.includes(idx);
+                    const reason = isAns ? firstExp : buildElimReason(q, sh, idx);
+                    return `
+                        <div class="anatomy-row ${isAns ? 'ok' : 'ng'}">
+                            <div class="anatomy-opt"><span class="anatomy-badge">${isAns ? '⭕ 正解' : '❌ ×'}</span><span class="anatomy-mark">${marks[idx] || idx}</span>${escapeHtml(opt)}</div>
+                            <div class="anatomy-reason">${escapeHtml(reason)}</div>
+                        </div>
+                    `;
+                }).join('');
+                box.innerHTML = rowsHtml;
+            }
+            const open = box.classList.toggle('show');
+            btn.classList.toggle('active', open);
+            btn.textContent = open ? `▲ 全${sh.opts.length}選択肢の解剖をたたむ` : `📋 全${sh.opts.length}選択肢の○×解剖を見る`;
+        });
+        wrap.appendChild(btn);
+        wrap.appendChild(box);
+        return wrap;
+    }
+
+    // --- 機能3：条件＆図表だけスッキリ抽出ビュー ---
+    function applyCompactPassageMode() {
+        const content = $('passage-content');
+        const cBtn = $('btn-compact-passage-toggle');
+        if (cBtn) {
+            const on = Boolean(boostState.compactPassageOn && !boostState.gachiMode);
+            cBtn.classList.toggle('on', on);
+            cBtn.textContent = on ? '✂️ 条件＆図表だけ: ON' : '✂️ 条件＆図表だけ: OFF';
+        }
+        if (!content) return;
+        const active = Boolean(boostState.compactPassageOn && !boostState.gachiMode);
+        content.classList.toggle('compact-passage-on', active);
+        if (active) {
+            content.querySelectorAll('.exam-dialog').forEach((dlg) => {
+                if (dlg.dataset.compactBound === '1') return;
+                dlg.dataset.compactBound = '1';
+                dlg.title = 'クリックで会話文を開閉';
+                dlg.addEventListener('click', () => {
+                    if (!content.classList.contains('compact-passage-on')) return;
+                    dlg.classList.toggle('dlg-expanded');
+                });
+            });
+        } else {
+            content.querySelectorAll('.exam-dialog.dlg-expanded').forEach((d) => d.classList.remove('dlg-expanded'));
+        }
+    }
+
+    // --- 機能4：双方向リンク（ふんわり点灯＆方向ピル） ---
+    function hideDirPill() {
+        const pill = $('boost-dir-pill');
+        if (pill) pill.classList.remove('show');
+        if (boostState.dirPillTimer) {
+            clearTimeout(boostState.dirPillTimer);
+            boostState.dirPillTimer = null;
+        }
+    }
+
+    function showDirPill(dir, label, target) {
+        let pill = $('boost-dir-pill');
+        if (!pill) {
+            pill = document.createElement('button');
+            pill.type = 'button';
+            pill.id = 'boost-dir-pill';
+            pill.className = 'boost-dir-pill';
+            document.body.appendChild(pill);
+        }
+        pill.textContent = `${dir === 'up' ? '↑ 上' : '↓ 下'}に「${label}」あり（タップで移動）`;
+        pill.onclick = () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            hideDirPill();
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                document.querySelectorAll('.boost-jump-flash').forEach((el) => el.classList.remove('boost-jump-flash'));
+                target.classList.add('boost-jump-flash');
+                setTimeout(() => target.classList.remove('boost-jump-flash'), 2000);
+            }
+        };
+        pill.classList.add('show');
+        if (boostState.dirPillTimer) clearTimeout(boostState.dirPillTimer);
+        boostState.dirPillTimer = setTimeout(hideDirPill, 4200);
+    }
+
+    function bindCardSoftLink(card, q) {
+        if (!card || !q || card.dataset.softLinkBound === '1') return;
+        card.dataset.softLinkBound = '1';
+        const trigger = () => {
+            if (boostState.gachiMode || window.innerWidth <= 960) return;
+            const refs = extractRefs(q);
+            if (!refs || !refs.length) return;
+            const target = findPassageTarget(refs[0]);
+            if (!target) return;
+            document.querySelectorAll('#passage-content .boost-soft-link').forEach((el) => el.classList.remove('boost-soft-link'));
+            target.classList.add('boost-soft-link');
+            const pane = $('pane-passage');
+            if (!pane) return;
+            const pr = pane.getBoundingClientRect();
+            const tr = target.getBoundingClientRect();
+            if (tr.bottom < pr.top + 20) showDirPill('up', refs[0].label, target);
+            else if (tr.top > pr.bottom - 20) showDirPill('down', refs[0].label, target);
+            else hideDirPill();
+        };
+        card.addEventListener('pointerdown', trigger);
+        card.addEventListener('focusin', trigger);
+    }
+
+    // --- 機能5：3部作横断「6章・弱点レーダーチャート」 ---
+    const CHAPTER_DEFS = [
+        { key: 'ch1', short: '1章 社会', full: '第1章：情報社会・知財・法規' },
+        { key: 'ch2', short: '2章 デザイン', full: '第2章：情報デザイン・UD・色彩' },
+        { key: 'ch3', short: '3章 デジタル', full: '第3章：圧縮・音・画像・論理' },
+        { key: 'ch4', short: '4章 アルゴ', full: '第4章：DNCL・配列・探索・整列' },
+        { key: 'ch5', short: '5章 NW・DB', full: '第5章：NW・暗号・DB・SQL' },
+        { key: 'ch6', short: '6章 データ', full: '第6章：統計・相関・検定・回帰' }
+    ];
+
+    function detectChapterKey(q, sec) {
+        const u = String(q.unit || '');
+        const m = u.match(/第([1-6])章/);
+        if (m) return `ch${m[1]}`;
+        const hay = `${u} ${q.prompt || ''} ${sec ? sec.title : ''}`;
+        if (/著作|引用|肖像|知財|個人情報|CC|産業財産/.test(hay)) return 'ch1';
+        if (/デザイン|ユニバーサル|UD|RGB|CMY|色彩|ピクト/.test(hay)) return 'ch2';
+        if (/圧縮|ハフマン|音声|PCM|画像|動画|UTF-8|補数|2進|16進|論理|パリティ/.test(hay)) return 'ch3';
+        if (/DNCL|配列|ループ|関数|ソート|バブル|選択|挿入|二分探索|線形探索|モンテカルロ/.test(hay)) return 'ch4';
+        if (/DNS|FW|ルータ|サブネット|IPv|NAT|DHCP|公開鍵|秘密鍵|署名|SSL|TLS|SQL|正規化|主キー|排他制御|マルウェア|認証/.test(hay)) return 'ch5';
+        return 'ch6';
+    }
+
+    function recordChapterStats(res) {
+        if (!res || !Array.isArray(res.details)) return;
+        const st = loadStore();
+        if (!st.chapterStats) st.chapterStats = {};
+        res.details.forEach((d) => {
+            if (!d || !d.q) return;
+            const ck = detectChapterKey(d.q, d.sec);
+            if (!st.chapterStats[ck]) st.chapterStats[ck] = { ok: 0, tot: 0 };
+            st.chapterStats[ck].tot += 1;
+            if (d.isCorrect) st.chapterStats[ck].ok += 1;
+        });
+        saveStore(st);
+    }
+
+    function buildChapterRadarCardHtml(hideIfEmpty) {
+        const st = loadStore();
+        const stats = st.chapterStats || {};
+        const totalAnswered = CHAPTER_DEFS.reduce((a, c) => a + ((stats[c.key] && stats[c.key].tot) || 0), 0);
+        if (hideIfEmpty && totalAnswered === 0) return '';
+
+        const cx = 130, cy = 110, R = 74;
+        const pt = (idx, ratio) => {
+            const ang = (-Math.PI / 2) + (idx * (Math.PI * 2) / 6);
+            return [cx + Math.cos(ang) * R * ratio, cy + Math.sin(ang) * R * ratio];
+        };
+        const poly = (ratio) => CHAPTER_DEFS.map((_, i) => pt(i, ratio).map((n) => n.toFixed(1)).join(',')).join(' ');
+        const gridSvg = [0.33, 0.66, 1].map((r) => `<polygon points="${poly(r)}" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="1"/>`).join('');
+        const axesSvg = CHAPTER_DEFS.map((_, i) => {
+            const [x, y] = pt(i, 1);
+            return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>`;
+        }).join('');
+
+        let weakest = null;
+        const rates = CHAPTER_DEFS.map((c) => {
+            const s = stats[c.key] || { ok: 0, tot: 0 };
+            const pct = s.tot > 0 ? Math.round((s.ok / s.tot) * 100) : 0;
+            if (s.tot > 0 && (!weakest || pct < weakest.pct)) weakest = { ...c, pct, ok: s.ok, tot: s.tot };
+            return { ...c, ok: s.ok, tot: s.tot, pct };
+        });
+
+        const dataPoly = rates.map((r, i) => pt(i, Math.max(0.08, r.pct / 100)).map((n) => n.toFixed(1)).join(',')).join(' ');
+        const dotsSvg = rates.map((r, i) => {
+            const [x, y] = pt(i, Math.max(0.08, r.pct / 100));
+            return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${r.tot > 0 ? '#FACC15' : '#64748B'}"/>`;
+        }).join('');
+        const lblSvg = rates.map((r, i) => {
+            const [x, y] = pt(i, 1.24);
+            return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle" fill="#BAE6FD" font-size="9.5" font-weight="800">${r.short}</text>`;
+        }).join('');
+
+        const chipsHtml = rates.map((r) => `
+            <div class="radar-chip ${r.tot === 0 ? 'empty' : (r.pct >= 70 ? 'good' : 'weak')}">
+                <span>${r.short}</span>
+                <strong>${r.tot > 0 ? `${r.pct}%` : '未記録'}</strong>
+                <small>${r.ok}/${r.tot}</small>
+            </div>
+        `).join('');
+
+        const tipHtml = weakest
+            ? `🎯 最優先強化ポイント：<strong>${escapeHtml(weakest.full)}</strong>（現在 ${weakest.pct}%）`
+            : '模試を1回採点すると、Vol.1〜Vol.3をまたいだ6章レーダーチャートが自動で描かれます！';
+
+        return `
+            <div class="boost-card cyan boost-radar-card" id="${hideIfEmpty ? 'boost-radar-card-title' : 'boost-radar-card-res'}">
+                <h4>🕸️ 3部作横断 6章・弱点レーダーチャート（累計 ${totalAnswered}問集計）</h4>
+                <div class="radar-flex">
+                    <svg viewBox="0 0 260 220" class="radar-svg" aria-label="6章レーダーチャート">
+                        ${gridSvg}${axesSvg}
+                        <polygon points="${dataPoly}" fill="rgba(56,189,248,0.28)" stroke="#38BDF8" stroke-width="2"/>
+                        ${dotsSvg}${lblSvg}
+                    </svg>
+                    <div class="radar-chips">${chipsHtml}</div>
+                </div>
+                <div class="radar-tip">${tipHtml}</div>
+            </div>
+        `;
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -4947,6 +5433,7 @@
             closeGlossaryPop();
             stopInlineTraceAuto();
             closeVisualZoom();
+            hideDirPill();
             renderExamTsumiGear();
             hideCheer();
             renderTitleHub();
@@ -4980,6 +5467,8 @@
             boostState.recipeOpen = {};
             boostState.recipeChecked = {};
             boostState.labOpen = {};
+            boostState.compactPassageOn = false;
+            hideDirPill();
             boostState.coursePreset = 'normal';
             boostState.gachiMode = false;
             boostState.trapMarkOn = false;
@@ -5025,6 +5514,7 @@
             closeGlossaryPop();
             stopInlineTraceAuto();
             closeVisualZoom();
+            hideDirPill();
             enhancePassage(secId);
         },
 
@@ -5068,6 +5558,8 @@
             closeGlossaryPop();
             stopInlineTraceAuto();
             closeVisualZoom();
+            hideDirPill();
+            recordChapterStats(res);
             renderExamTsumiGear();
             hideCheer();
             renderResultBoostPanel(res);
