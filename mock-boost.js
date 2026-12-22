@@ -404,7 +404,12 @@
         // 🎬 第2弾「さらに深く理解できる」6大アップグレード (v3.0) 状態
         abJudge: {},          // qId -> { a: '正'|'誤'|null, b: '正'|'誤'|null }
         inlineTraceState: {}, // secId -> { scIdx: 0, step: 0, open: true }
-        inlineTraceTimer: null
+        inlineTraceTimer: null,
+        // 🗺️ 第3弾「家庭教師レベル」4大アップグレード (v4.0) 状態
+        secMapOpen: {},       // secId -> boolean
+        diffHighlightOn: {},  // qId -> boolean
+        recipeOpen: {},       // qId -> boolean
+        recipeChecked: {}     // qId -> Set<number>
     };
 
     // ===== ユーティリティ =====
@@ -461,7 +466,8 @@
             bestByVol: {},
             history: [],
             wrongBank: {},
-            moyaBank: {}
+            moyaBank: {},
+            missTags: {}
         };
     }
 
@@ -475,7 +481,8 @@
                 bestByVol: parsed.bestByVol || {},
                 history: Array.isArray(parsed.history) ? parsed.history : [],
                 wrongBank: parsed.wrongBank || {},
-                moyaBank: parsed.moyaBank || {}
+                moyaBank: parsed.moyaBank || {},
+                missTags: parsed.missTags || {}
             });
         } catch (_) {
             return defaultStore();
@@ -935,6 +942,7 @@
             applyDnclRuby(cfg.state.currentSecId);
             applyGlossaryMarkup(cfg.state.currentSecId);
             syncStudyToolbarUI(cfg.state.currentSecId);
+            mountSectionOverviewMap(cfg.state.currentSecId);
         }
         if (rerender && cfg && cfg.rerenderQuestions) {
             cfg.rerenderQuestions();
@@ -1368,6 +1376,8 @@
         mountInlineTracePanel(secId);
         // v3.0 機能6：図表・テーブル「🔍 拡大」ライトボックス付与
         attachVisualZoom();
+        // v4.0 機能1：30秒でつかむ！大問全体マップ＆小問ショートカット
+        mountSectionOverviewMap(secId);
     }
 
     // ===== 機能4：設問 ⇔ 本文・DNCL行・図表 ワンクリック自動ジャンプ =====
@@ -2429,7 +2439,10 @@
                 ${luckyDetailHtml}
             </div>
             ${buildResultMoyaBannerHtml()}
+            <div class="boost-card purple" id="boost-miss-strategy-card"></div>
         `;
+
+        refreshMissStrategyCard(res);
 
         const resMoyaBtn = $('btn-start-moya-drill-res');
         if (resMoyaBtn) resMoyaBtn.addEventListener('click', startMoyaDrill);
@@ -3293,8 +3306,15 @@
                 const anchor2 = card.querySelector('.deep-why-wrap') || card.querySelector('.moya-check-row') || expEl;
                 anchor2.insertAdjacentElement('afterend', createMiniConfirmQuiz(q, sec.id, !isOk));
             }
+            // v4.0 機能6：誤答時は「なぜ落とした？」ミス原因タグ付与
+            if (!isOk && !card.querySelector('.miss-tag-row')) {
+                const anchor3 = card.querySelector('.mini-quiz-wrap') || card.querySelector('.deep-why-wrap') || card.querySelector('.moya-check-row') || expEl;
+                anchor3.insertAdjacentElement('afterend', createMissTagRow(q, () => {
+                    if (cfg && cfg.state && cfg.state.lastResult) refreshMissStrategyCard(cfg.state.lastResult);
+                }));
+            }
         });
-        // v3.0 機能3：a・b正誤問題「1文ずつ ○ / × 仕分けアシスト」
+        // v3.0 機能3：a・b正誤問題 / v4.0 機能2：選択肢の違い強調 / v4.0 機能3：3ステップ思考レシピ
         document.querySelectorAll('#questions-list .q-card[data-qid]').forEach((card) => {
             const qId = card.dataset.qid;
             const q = (sec.questions || []).find((x) => x.id === qId);
@@ -3303,6 +3323,10 @@
             const isGraded = Boolean(cfg.state.gradedSections && cfg.state.gradedSections[sec.id]);
             if (sh && sh.format === 'ab' && !isGraded) {
                 attachAbSorter(card, q, sh);
+            }
+            attachChoiceDiffToggle(card, q, sh);
+            if (boostState.guideMode && !isGraded) {
+                attachStepRecipe(card, q, sh);
             }
         });
         // 機能1：1問集中ナビ描画
@@ -3335,6 +3359,9 @@
             }
             if (!card.querySelector('.mini-quiz-wrap')) {
                 card.appendChild(createMiniConfirmQuiz(d.q, d.sec ? d.sec.id : '', !d.isCorrect));
+            }
+            if (!d.isCorrect && !card.querySelector('.miss-tag-row')) {
+                card.appendChild(createMissTagRow(d.q, () => refreshMissStrategyCard(res)));
             }
         });
     }
@@ -4003,6 +4030,373 @@
         });
     }
 
+    // ========================================================================
+    // 🗺️ 第3弾「家庭教師レベル」4大アップグレード (v4.0：案1・2・3・6)
+    //  1. 30秒でつかむ！大問全体マップ＆小問ショートカット
+    //  2. 選択肢どうしの「“違い”だけ自動ハイライト比較」（完全ネタバレなし）
+    //  3. 設問ごと「3ステップ思考レシピ（チェックリスト式解き方ナビ）」
+    //  6. 「なぜ落とした？」ミス原因タグ分析 ＆ 最短＋15点作戦ボード
+    // ========================================================================
+
+    // --- 機能1：30秒でつかむ！大問全体マップ＆小問ショートカット ---
+    function mountSectionOverviewMap(secId) {
+        const content = $('passage-content');
+        if (!content || !cfg || !cfg.data || !Array.isArray(cfg.data.sections)) return;
+        const old = $('boost-sec-map');
+        if (old) old.remove();
+        const sec = cfg.data.sections.find((s) => s.id === secId);
+        if (!sec) return;
+
+        const isOpen = boostState.secMapOpen[secId] !== undefined
+            ? Boolean(boostState.secMapOpen[secId])
+            : Boolean(boostState.guideMode);
+
+        const subBlocks = Array.from(content.querySelectorAll('.sub-block'));
+        const jumpItems = subBlocks.map((blk, i) => {
+            const h4 = blk.querySelector('h4');
+            const raw = h4 ? (h4.textContent || '').trim() : `小問${i + 1}`;
+            const short = raw.length > 22 ? raw.slice(0, 22) + '…' : raw;
+            return { idx: i, title: short };
+        });
+
+        const unitSet = [];
+        (sec.questions || []).forEach((q) => {
+            const cleaned = String(q.unit || '').replace(/^第\d章[：:\s]*/, '').trim();
+            if (cleaned && !unitSet.includes(cleaned) && unitSet.length < 5) unitSet.push(cleaned);
+        });
+
+        const wrap = document.createElement('section');
+        wrap.id = 'boost-sec-map';
+        wrap.className = 'sec-overview-map';
+
+        const jumpsHtml = jumpItems.length > 0
+            ? `<div class="sec-map-jumps">${jumpItems.map((it) => `<button type="button" class="sec-map-jump" data-sb="${it.idx}">📍 ${escapeHtml(it.title)}</button>`).join('')}</div>`
+            : '';
+        const unitsHtml = unitSet.length > 0
+            ? `<div class="sec-map-units">${unitSet.map((u) => `<span class="sec-map-unit-chip">${escapeHtml(u)}</span>`).join('')}</div>`
+            : '';
+
+        wrap.innerHTML = `
+            <div class="sec-map-head">
+                <span class="sec-map-title">🗺️ 30秒全体マップ：${escapeHtml(sec.shortTitle)}（${sec.scoreTotal}点 ／ 目安${sec.targetMinutes}分 ／ 全${(sec.questions || []).length}空欄）</span>
+                <button type="button" id="btn-sec-map-toggle" class="sec-map-toggle">${isOpen ? 'たたむ' : '開く'}</button>
+            </div>
+            <div class="sec-map-body"${isOpen ? '' : ' style="display:none;"'}>
+                ${unitsHtml}
+                ${jumpsHtml}
+            </div>
+        `;
+
+        const tb = content.querySelector('.passage-toolbar');
+        if (tb) tb.insertAdjacentElement('afterend', wrap);
+        else content.insertBefore(wrap, content.firstChild);
+
+        const tog = wrap.querySelector('#btn-sec-map-toggle');
+        const body = wrap.querySelector('.sec-map-body');
+        if (tog && body) {
+            tog.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                const nowOpen = body.style.display === 'none';
+                boostState.secMapOpen[secId] = nowOpen;
+                body.style.display = nowOpen ? '' : 'none';
+                tog.textContent = nowOpen ? 'たたむ' : '開く';
+            });
+        }
+        wrap.querySelectorAll('.sec-map-jump').forEach((jb) => {
+            jb.addEventListener('click', () => {
+                const target = subBlocks[Number(jb.dataset.sb || 0)];
+                if (!target) return;
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                document.querySelectorAll('.boost-jump-flash').forEach((el) => el.classList.remove('boost-jump-flash'));
+                target.classList.add('boost-jump-flash');
+                setTimeout(() => target.classList.remove('boost-jump-flash'), 2000);
+            });
+        });
+    }
+
+    // --- 機能2：選択肢どうしの「“違い”だけ自動ハイライト比較」（完全ネタバレなし） ---
+    function tokenizeChoiceText(text) {
+        const re = /([0-9]+(?:[.,][0-9]+)?(?:\s*(?:bit|Byte|KB|MB|Hz|回|人|%|秒|点|行))?|[A-Za-z_][A-Za-z0-9_[\]()+\-*/]*|[一-龥々]+|[ァ-ヶー]+|[ぁ-ん]+|.)/g;
+        return String(text || '').match(re) || [];
+    }
+
+    function applyChoiceDiffHighlight(card, sh, on) {
+        if (!card || !sh || !Array.isArray(sh.opts)) return;
+        const btns = Array.from(card.querySelectorAll('.choice-btn'));
+        if (!btns.length) return;
+
+        if (!on) {
+            btns.forEach((btn) => {
+                const sp = btn.querySelectorAll('span')[1];
+                if (sp && sp.dataset.origText !== undefined) {
+                    sp.textContent = sp.dataset.origText;
+                }
+            });
+            return;
+        }
+
+        // sh.ans / sh.ansList は一切参照しない（純粋なテキスト間比較のみ）
+        const tokenLists = btns.map((btn) => {
+            const sp = btn.querySelectorAll('span')[1];
+            if (!sp) return [];
+            if (sp.dataset.origText === undefined) sp.dataset.origText = sp.textContent || '';
+            return tokenizeChoiceText(sp.dataset.origText);
+        });
+
+        const docFreq = {};
+        tokenLists.forEach((toks) => {
+            const seen = new Set();
+            toks.forEach((tk) => {
+                const key = tk.trim();
+                if (!key) return;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    docFreq[key] = (docFreq[key] || 0) + 1;
+                }
+            });
+        });
+
+        const commonThreshold = Math.max(2, btns.length - 1);
+        btns.forEach((btn, i) => {
+            const sp = btn.querySelectorAll('span')[1];
+            if (!sp) return;
+            const toks = tokenLists[i];
+            sp.innerHTML = toks.map((tk) => {
+                const trimmed = tk.trim();
+                if (!trimmed) return escapeHtml(tk);
+                const freq = docFreq[trimmed] || 0;
+                if (freq >= commonThreshold) {
+                    return `<span class="diff-common">${escapeHtml(tk)}</span>`;
+                }
+                const isMeaningful = trimmed.length >= 2 || /[0-9A-Za-z+\-×÷=<>]/.test(trimmed);
+                if (isMeaningful) {
+                    return `<span class="diff-unique">${escapeHtml(tk)}</span>`;
+                }
+                return escapeHtml(tk);
+            }).join('');
+        });
+    }
+
+    function attachChoiceDiffToggle(card, q, sh) {
+        if (!card || !q || !sh || sh.format === 'ab' || !Array.isArray(sh.opts) || sh.opts.length < 3) return;
+        const avgLen = sh.opts.reduce((s, o) => s + String(o || '').length, 0) / sh.opts.length;
+        if (avgLen < 6) return;
+        const assistBar = card.querySelector('.q-assist-bar');
+        if (!assistBar || assistBar.querySelector('.btn-formula-assist.diff')) return;
+
+        const isOn = Boolean(boostState.diffHighlightOn[q.id]);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-formula-assist diff' + (isOn ? ' active' : '');
+        btn.textContent = isOn ? '🔍 違い強調: ON（戻す）' : '🔍 選択肢の違いだけ強調';
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            boostState.diffHighlightOn[q.id] = !boostState.diffHighlightOn[q.id];
+            const nowOn = Boolean(boostState.diffHighlightOn[q.id]);
+            btn.classList.toggle('active', nowOn);
+            btn.textContent = nowOn ? '🔍 違い強調: ON（戻す）' : '🔍 選択肢の違いだけ強調';
+            applyChoiceDiffHighlight(card, sh, nowOn);
+        });
+        assistBar.appendChild(btn);
+        if (isOn) applyChoiceDiffHighlight(card, sh, true);
+    }
+
+    // --- 機能3：設問ごと「3ステップ思考レシピ（チェックリスト式解き方ナビ）」 ---
+    function buildStepRecipe(q, sh) {
+        const hay = `${q.unit || ''} ${q.prompt || ''}`;
+        if (sh && sh.format === 'ab') {
+            return [
+                '記述 a だけを読み、本文・条件と照らして ○ か × か先に決める',
+                '記述 b だけを読み、ひっかけ語（必ず・不要・非営利など）を確認して ○/× を決める',
+                '上の「○/× 仕分けボタン」を押して光った1選択肢を選ぶ'
+            ];
+        }
+        if (sh && sh.multi > 1) {
+            return [
+                `選ぶ個数（${sh.multi}つ）と条件（正しいもの／誤っているもの）を確認する`,
+                '絶対に違う選択肢から ✂️ 消去法で2つ以上カットする',
+                `残った選択肢から条件に完全一致する ${sh.multi}つ を選ぶ`
+            ];
+        }
+        if (/プログラム|DNCL|配列|ループ|関数|ソート|探索/.test(hay)) {
+            return [
+                '添字が0始まりか・ループの開始と終了値（n-1 / n-2）を確認する',
+                '小さい例やライブトレース（▶ 1歩進める）で1〜2周だけ変数を追う',
+                '空欄に選択肢を仮はめ込みして、左ペインのコードが自然に動くか確かめる'
+            ];
+        }
+        if (/計算|データ量|ビット|バイト|Hz|UTF-8|補数|期待値|実数|割合|偏差値|比較回数/.test(hay)) {
+            return [
+                '問題文から必要な数値・単位（bit/Byte・%・秒・人）を抜き出す',
+                '「🧮 計算の型」を開き、公式の型に数値をそのまま当てはめる',
+                '最後の「÷8」や「切り捨て/四捨五入」「単位換算」をもう1回だけ検算する'
+            ];
+        }
+        if (/図|表|グラフ|散布図|残差|箱ひげ|移動平均|クロス集計/.test(hay)) {
+            return [
+                'グラフの縦軸・横軸のラベルと単位（人数か％か）を「🔍 拡大」で確認する',
+                '外れ値・母数の違い・逆転現象（層別や期間）がないか目を光らせる',
+                '「🔍 選択肢の違いだけ強調」で数値や条件語を見比べて1つに絞る'
+            ];
+        }
+        return [
+            '問題文の条件語（「正しいもの」「誤っているもの」「もっとも適当」）を確認する',
+            '左ペインの該当箇所へジャンプし、分からない語は「📖 用語解説」で調べる',
+            '「🔍 選択肢の違いだけ強調」や ✂️ 消去法で候補を2択まで絞って決定する'
+        ];
+    }
+
+    function attachStepRecipe(card, q, sh) {
+        const panel = card.querySelector('.guide-panel');
+        const btnRow = panel ? panel.querySelector('.guide-step-btns') : null;
+        if (!panel || !btnRow || btnRow.querySelector('.btn-guide-step.recipe')) return;
+
+        const steps = buildStepRecipe(q, sh);
+        if (!boostState.recipeChecked[q.id]) boostState.recipeChecked[q.id] = new Set();
+        const chkSet = boostState.recipeChecked[q.id];
+        const isOpen = Boolean(boostState.recipeOpen[q.id]);
+
+        const tog = document.createElement('button');
+        tog.type = 'button';
+        tog.className = 'btn-guide-step recipe' + (isOpen ? ' active' : '');
+        const updateTogLabel = () => {
+            tog.textContent = `🧭 思考レシピ (${chkSet.size}/${steps.length})`;
+        };
+        updateTogLabel();
+
+        const box = document.createElement('div');
+        box.className = 'recipe-box' + (isOpen ? ' show' : '');
+        box.innerHTML = steps.map((txt, i) => {
+            const done = chkSet.has(i);
+            return `<button type="button" class="recipe-step-btn${done ? ' done' : ''}" data-ri="${i}"><span class="rc-chk">${done ? '✅' : '☐'}</span><span class="rc-txt">STEP${i + 1}：${escapeHtml(txt)}</span></button>`;
+        }).join('');
+
+        tog.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            boostState.recipeOpen[q.id] = !boostState.recipeOpen[q.id];
+            const nowOpen = Boolean(boostState.recipeOpen[q.id]);
+            tog.classList.toggle('active', nowOpen);
+            box.classList.toggle('show', nowOpen);
+        });
+        box.querySelectorAll('.recipe-step-btn').forEach((sb) => {
+            sb.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (cfg && cfg.sound) cfg.sound.playLightOn();
+                const ri = Number(sb.dataset.ri || 0);
+                if (chkSet.has(ri)) chkSet.delete(ri);
+                else chkSet.add(ri);
+                const done = chkSet.has(ri);
+                sb.classList.toggle('done', done);
+                const icon = sb.querySelector('.rc-chk');
+                if (icon) icon.textContent = done ? '✅' : '☐';
+                updateTogLabel();
+            });
+        });
+
+        btnRow.appendChild(tog);
+        panel.appendChild(box);
+    }
+
+    // --- 機能6：「なぜ落とした？」ミス原因タグ分析 ＆ 最短＋15点作戦ボード ---
+    const MISS_TAG_DEFS = [
+        { key: 'knowledge', icon: '📚', label: '知識不足', color: '#60A5FA', advice: '下の「弱点アプリ直行リンク」と「📖 用語解説ON」で基礎用語を固めれば一気に＋15点狙える！' },
+        { key: 'calc', icon: '🧮', label: '計算ミス', color: '#FACC15', advice: '最後の「÷8（bit→Byte）」と「境界の±1」をミニ検算シミュレータで2回確認するだけで＋12点！' },
+        { key: 'read', icon: '👀', label: '読み違い', color: '#F472B6', advice: '「正しいもの／誤っているもの」「単位」「母数」に蛍光ペン🟡を引く習慣だけで＋10〜15点！' },
+        { key: 'time', icon: '⏱️', label: '時間不足', color: '#FB923C', advice: '第1問を12分で切り上げ、30秒迷う問は🚩見直しで飛ばす時間配分で＋10点！' }
+    ];
+
+    function getMissTagMap() {
+        const st = loadStore();
+        return (cfg && st.missTags && st.missTags[cfg.volId]) || {};
+    }
+
+    function setMissTag(qId, tagKey) {
+        if (!cfg || !qId) return;
+        const st = loadStore();
+        if (!st.missTags) st.missTags = {};
+        if (!st.missTags[cfg.volId]) st.missTags[cfg.volId] = {};
+        if (st.missTags[cfg.volId][qId] === tagKey) {
+            delete st.missTags[cfg.volId][qId];
+        } else {
+            st.missTags[cfg.volId][qId] = tagKey;
+        }
+        saveStore(st);
+    }
+
+    function createMissTagRow(q, onChangeCb) {
+        const row = document.createElement('div');
+        row.className = 'miss-tag-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'miss-lbl';
+        lbl.textContent = '失点原因メモ：';
+        row.appendChild(lbl);
+
+        const curTag = getMissTagMap()[q.id] || null;
+        MISS_TAG_DEFS.forEach((def) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-miss-tag' + (curTag === def.key ? ' active' : '');
+            btn.dataset.tk = def.key;
+            btn.textContent = `${def.icon} ${def.label}`;
+            btn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                setMissTag(q.id, def.key);
+                const nowTag = getMissTagMap()[q.id] || null;
+                row.querySelectorAll('.btn-miss-tag').forEach((b) => {
+                    b.classList.toggle('active', b.dataset.tk === nowTag);
+                });
+                if (onChangeCb) onChangeCb();
+            });
+            row.appendChild(btn);
+        });
+        return row;
+    }
+
+    function refreshMissStrategyCard(res) {
+        const card = $('boost-miss-strategy-card');
+        if (!card) return;
+        const map = getMissTagMap();
+        const wrongIds = new Set((res && Array.isArray(res.wrongQs) ? res.wrongQs : []).map((x) => x.q.id));
+        const counts = { knowledge: 0, calc: 0, read: 0, time: 0 };
+        let taggedTotal = 0;
+        Object.entries(map).forEach(([qId, tk]) => {
+            if ((wrongIds.size === 0 || wrongIds.has(qId)) && counts[tk] !== undefined) {
+                counts[tk] += 1;
+                taggedTotal += 1;
+            }
+        });
+
+        let topDef = null;
+        MISS_TAG_DEFS.forEach((d) => {
+            if (counts[d.key] > 0 && (!topDef || counts[d.key] > counts[topDef.key])) topDef = d;
+        });
+
+        const barsHtml = MISS_TAG_DEFS.map((d) => {
+            const cnt = counts[d.key];
+            const pct = taggedTotal > 0 ? Math.round((cnt / taggedTotal) * 100) : 0;
+            return `
+                <div class="miss-bar-row">
+                    <span class="miss-bar-lbl">${d.icon} ${d.label}</span>
+                    <span class="miss-bar-track"><span class="miss-bar-fill" style="width:${pct}%; background:${d.color};"></span></span>
+                    <span class="miss-bar-cnt">${cnt}件</span>
+                </div>
+            `;
+        }).join('');
+
+        const adviceHtml = topDef
+            ? `<div class="miss-advice-box"><strong>🎯 最優先＋15点作戦（${topDef.icon} ${topDef.label} 対策）：</strong>${escapeHtml(topDef.advice)}</div>`
+            : `<div class="miss-advice-box muted">下の不正解カードの「失点原因メモ（📚知識 / 🧮計算 / 👀読み違い / ⏱️時間）」をタップすると、あなた専用の＋15点作戦が自動作成されます！</div>`;
+
+        card.innerHTML = `
+            <h4>🏷️ 失点原因グラフ ＆ 本番まで＋15点伸ばす最短作戦ボード</h4>
+            <div class="miss-strat-bars">${barsHtml}</div>
+            ${adviceHtml}
+        `;
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -4047,6 +4441,10 @@
             boostState.formulaOpen = {};
             boostState.moyaSessionOk = {};
             boostState.abJudge = {};
+            boostState.secMapOpen = {};
+            boostState.diffHighlightOn = {};
+            boostState.recipeOpen = {};
+            boostState.recipeChecked = {};
             boostState.glossaryOn = false;
             boostState.dnclRubyOn = false;
             // 大問別起動時に「大問別もガイド付き」チェックがONなら自動ガイドON、それ以外はOFF初期化（ガイドフル起動時は直後にtrue化）

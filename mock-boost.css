@@ -2379,3 +2379,245 @@
         min-width: 0;
     }
 }
+
+/* ============================================================================
+   🗺️ 第3弾「家庭教師レベル」4大アップグレード UI スタイル (v4.0：案1・2・3・6)
+   ============================================================================ */
+
+/* 機能1：30秒全体マップ＆小問ショートカット */
+.sec-overview-map {
+    margin: 0 0 12px;
+    background: rgba(12, 24, 52, 0.94);
+    border: 1.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 11px;
+    padding: 8px 11px;
+}
+.sec-map-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.sec-map-title {
+    font-size: 0.78rem;
+    font-weight: 900;
+    color: #FEF08A;
+}
+.sec-map-toggle {
+    background: #1E293B;
+    color: #BAE6FD;
+    border: 1px solid #38BDF8;
+    border-radius: 7px;
+    padding: 2px 9px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+}
+.sec-map-body {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.sec-map-units {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.sec-map-unit-chip {
+    background: rgba(168, 85, 247, 0.18);
+    border: 1px solid rgba(192, 132, 252, 0.55);
+    color: #F5D0FE;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 0.69rem;
+    font-weight: 800;
+}
+.sec-map-jumps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.sec-map-jump {
+    background: #0F172A;
+    color: #BAE6FD;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+}
+.sec-map-jump:hover {
+    background: rgba(56, 189, 248, 0.22);
+    color: #FFFFFF;
+}
+
+/* 機能2：選択肢の違いだけ強調（完全ネタバレなし） */
+.btn-formula-assist.diff {
+    background: rgba(88, 28, 135, 0.52);
+    border-color: rgba(192, 132, 252, 0.62);
+    color: #F5D0FE;
+}
+.btn-formula-assist.diff.active {
+    background: #7E22CE;
+    border-color: #FACC15;
+    color: #FEF08A;
+}
+.diff-common {
+    opacity: 0.48;
+}
+.diff-unique {
+    background: rgba(250, 204, 21, 0.24);
+    color: #FEF08A;
+    border-bottom: 1.5px solid #FACC15;
+    border-radius: 3px;
+    padding: 0 2px;
+    font-weight: 900;
+}
+
+/* 機能3：3ステップ思考レシピ */
+.btn-guide-step.recipe {
+    border-color: rgba(250, 204, 21, 0.65);
+    color: #FEF08A;
+}
+.btn-guide-step.recipe.active {
+    background: rgba(250, 204, 21, 0.22);
+}
+.recipe-box {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 2px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(250, 204, 21, 0.4);
+}
+.recipe-box.show {
+    display: flex;
+}
+.recipe-step-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    text-align: left;
+    background: rgba(7, 12, 29, 0.85);
+    color: #E2E8F0;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.42;
+    cursor: pointer;
+    font-family: inherit;
+}
+.recipe-step-btn.done {
+    background: rgba(6, 78, 59, 0.52);
+    border-color: #34D399;
+    color: #A7F3D0;
+}
+.recipe-step-btn.done .rc-txt {
+    text-decoration: line-through;
+    opacity: 0.85;
+}
+.rc-chk {
+    flex-shrink: 0;
+}
+
+/* 機能6：ミス原因タグ分析 ＆ 最短＋15点作戦ボード */
+.miss-tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(251, 113, 133, 0.35);
+}
+.miss-lbl {
+    font-size: 0.71rem;
+    color: #FDA4AF;
+    font-weight: 800;
+}
+.btn-miss-tag {
+    background: #0F172A;
+    color: #E2E8F0;
+    border: 1.5px solid #475569;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+}
+.btn-miss-tag.active {
+    background: #881337;
+    border-color: #FB7185;
+    color: #FFE4E6;
+}
+.boost-card.purple {
+    margin-top: 10px;
+    background: linear-gradient(135deg, rgba(30, 27, 75, 0.92), rgba(59, 7, 100, 0.42));
+    border: 1.5px solid rgba(192, 132, 252, 0.62);
+    border-radius: 12px;
+    padding: 12px 14px;
+}
+.boost-card.purple h4 {
+    margin: 0 0 8px;
+    font-size: 0.88rem;
+    color: #F5D0FE;
+}
+.miss-strat-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.miss-bar-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+.miss-bar-lbl {
+    color: #E2E8F0;
+    white-space: nowrap;
+}
+.miss-bar-track {
+    height: 10px;
+    background: rgba(15, 23, 42, 0.85);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.miss-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+.miss-bar-cnt {
+    text-align: right;
+    color: #FEF08A;
+    font-family: "JetBrains Mono", Consolas, monospace;
+}
+.miss-advice-box {
+    margin-top: 9px;
+    background: rgba(250, 204, 21, 0.14);
+    border-left: 3px solid #FACC15;
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 0.77rem;
+    line-height: 1.48;
+    color: #FEF9C3;
+}
+.miss-advice-box.muted {
+    background: rgba(15, 23, 42, 0.6);
+    border-left-color: #64748B;
+    color: #CBD5E1;
+}
