@@ -638,6 +638,10 @@
                 navEl.appendChild(finBtn);
             }
         }
+
+        if (window.MockBoost && window.MockBoost.afterRenderQuestions) {
+            window.MockBoost.afterRenderQuestions(sec);
+        }
     }
 
     function submitExam(isTimeUp = false) {
@@ -866,6 +870,10 @@
             `;
             listEl.appendChild(div);
         });
+
+        if (window.MockBoost && window.MockBoost.afterRenderDetailList) {
+            window.MockBoost.afterRenderDetailList(res, filterMode);
+        }
     }
 
     function getTraceScenarios() {
@@ -1107,7 +1115,8 @@
                 const s = DATA.sections.find((x) => x.id === state.currentSecId) || DATA.sections[0];
                 if (s) renderQuestionCards(s);
             },
-            openTrace: () => openTraceModal(0)
+            openTrace: () => openTraceModal(0),
+            openTora: (tabIdx) => toraModal.open(tabIdx || 0)
         });
     }
 })();

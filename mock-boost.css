@@ -1446,3 +1446,423 @@
     font-weight: 700;
     color: #FEF08A;
 }
+
+/* ============================================================================
+   🎓 「理解しながら解ける」6大アップグレード UI スタイル (v2.0)
+   ============================================================================ */
+
+/* 機能1：1問ずつ集中ナビ */
+.focus-nav-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: rgba(15, 23, 47, 0.94);
+    border: 1.5px solid rgba(56, 189, 248, 0.45);
+    border-radius: 11px;
+    padding: 9px 11px;
+    margin-bottom: 10px;
+}
+.focus-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.btn-focus-toggle {
+    background: #1E293B;
+    color: #BAE6FD;
+    border: 1.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 0.78rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+}
+.btn-focus-toggle.on {
+    background: linear-gradient(135deg, #0284C7, #4F46E5);
+    color: #FEF08A;
+    border-color: #FACC15;
+}
+.focus-tip {
+    font-size: 0.71rem;
+    color: #93C5FD;
+    font-weight: 700;
+}
+.focus-step-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.focus-arrow-btn {
+    background: #0F172A;
+    color: #F8FAFC;
+    border: 1.5px solid #38BDF8;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 0.77rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+}
+.focus-arrow-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.focus-pos-label {
+    font-size: 0.80rem;
+    font-weight: 900;
+    color: #FEF08A;
+}
+.focus-dots-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.focus-dot-btn {
+    min-width: 30px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 7px;
+    border: 1.5px solid #475569;
+    background: #0F172A;
+    color: #CBD5E1;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+}
+.focus-dot-btn.done {
+    border-color: #22C55E;
+    background: rgba(20, 83, 45, 0.75);
+    color: #DCFCE7;
+}
+.focus-dot-btn.flagged {
+    border-color: #F59E0B;
+}
+.focus-dot-btn.active {
+    border-color: #FACC15;
+    background: #1E3A8A;
+    color: #FEF08A;
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+}
+.q-card.focus-hidden {
+    display: none !important;
+}
+
+/* 機能2：空欄仮はめ込み ＆ DNCL日本語訳 */
+.blank-chip.blank-filled {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(56, 189, 248, 0.24));
+    border-color: #34D399;
+    color: #ECFDF5;
+    font-weight: 900;
+}
+.blank-lbl {
+    color: #FEF08A;
+    margin-right: 3px;
+}
+.blank-val {
+    color: #A7F3D0;
+}
+.dncl-jp-note {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(250, 204, 21, 0.14);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    color: #FEF08A;
+    font-size: 0.72rem;
+    font-family: "M PLUS Rounded 1c", "Hiragino Kaku Gothic ProN", sans-serif;
+    font-weight: 700;
+    vertical-align: middle;
+}
+.btn-hl-tool.study-toggle.on {
+    background: rgba(16, 185, 129, 0.26);
+    border-color: #34D399;
+    color: #A7F3D0;
+}
+
+/* 機能3：本文インライン用語ポップアップ */
+.glossary-term {
+    display: inline;
+    background: rgba(56, 189, 248, 0.14);
+    color: #7DD3FC;
+    border: none;
+    border-bottom: 1.5px dashed #38BDF8;
+    border-radius: 3px;
+    padding: 0 2px;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: inherit;
+}
+.glossary-term:hover,
+.glossary-term:focus {
+    background: rgba(56, 189, 248, 0.30);
+    color: #FEF08A;
+    outline: none;
+}
+.boost-glossary-pop {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    width: min(92%, 440px);
+    background: rgba(9, 13, 36, 0.97);
+    border: 2px solid #38BDF8;
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    z-index: 220;
+    display: none;
+}
+.boost-glossary-pop.show {
+    display: block;
+}
+.gl-pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+    color: #FEF08A;
+    font-size: 0.90rem;
+}
+.gl-pop-close {
+    background: #1E293B;
+    color: #E2E8F0;
+    border: 1px solid #64748B;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 0.78rem;
+    font-weight: 900;
+    cursor: pointer;
+}
+.gl-pop-body {
+    font-size: 0.82rem;
+    line-height: 1.55;
+    color: #E2E8F0;
+}
+
+/* 機能4：赤ペン解説 3段構造化 */
+.exp-3step {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 7px;
+}
+.exp-step-core,
+.exp-step-calc,
+.exp-step-trap {
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.80rem;
+    line-height: 1.52;
+}
+.exp-step-core {
+    background: rgba(16, 185, 129, 0.14);
+    border-left: 3px solid #34D399;
+    color: #ECFDF5;
+}
+.exp-step-calc {
+    background: rgba(15, 23, 42, 0.78);
+    border-left: 3px solid #38BDF8;
+    color: #E2E8F0;
+}
+.exp-step-trap {
+    background: rgba(244, 63, 94, 0.16);
+    border-left: 3px solid #FB7185;
+    color: #FFE4E6;
+}
+.exp-step-tag {
+    font-size: 0.72rem;
+    font-weight: 900;
+    margin-bottom: 2px;
+}
+.exp-step-tag.core { color: #6EE7B7; }
+.exp-step-tag.calc { color: #7DD3FC; }
+.exp-step-tag.trap { color: #FDA4AF; }
+.exp-step-rule {
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 0.75rem;
+    color: #BAE6FD;
+    line-height: 1.45;
+}
+.exp-rule-tag {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.25);
+    color: #FEF08A;
+    font-weight: 900;
+    font-size: 0.70rem;
+    border-radius: 4px;
+    padding: 0 5px;
+    margin-right: 6px;
+}
+.exp-formula {
+    display: inline-block;
+    background: rgba(250, 204, 21, 0.16);
+    color: #FEF08A;
+    border-radius: 4px;
+    padding: 0 4px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.78rem;
+}
+.exp-rev-wrap {
+    margin-top: 6px;
+}
+
+/* 機能5：設問連動 公式＆計算アシスト */
+.q-assist-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 5px 0 6px;
+}
+.btn-formula-assist {
+    background: rgba(30, 58, 138, 0.55);
+    color: #BAE6FD;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 0.73rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+}
+.btn-formula-assist.calc {
+    background: rgba(120, 53, 15, 0.55);
+    border-color: rgba(250, 204, 21, 0.55);
+    color: #FEF08A;
+}
+.btn-formula-assist.calc.active {
+    background: #B45309;
+    color: #FFFFFF;
+}
+.calc-assist-box {
+    display: none;
+    background: rgba(30, 27, 75, 0.92);
+    border: 1.5px solid #FACC15;
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 0.78rem;
+    line-height: 1.48;
+}
+.calc-assist-box.show {
+    display: block;
+}
+.calc-assist-title {
+    font-weight: 900;
+    color: #FEF08A;
+    margin-bottom: 3px;
+}
+.calc-assist-formula {
+    background: #020617;
+    color: #7DD3FC;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 0.76rem;
+    margin-bottom: 3px;
+    overflow-wrap: anywhere;
+}
+.calc-assist-tip {
+    color: #E2E8F0;
+    font-size: 0.74rem;
+}
+
+/* 機能6：納得度チェック ＆ モヤモヤ撃破ドリル */
+.moya-check-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.35);
+}
+.moya-lbl {
+    font-size: 0.72rem;
+    color: #94A3B8;
+    font-weight: 800;
+}
+.btn-moya {
+    background: #0F172A;
+    color: #E2E8F0;
+    border: 1.5px solid #475569;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.73rem;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+}
+.btn-moya.ok.active {
+    background: #065F46;
+    border-color: #34D399;
+    color: #ECFDF5;
+}
+.btn-moya.ng.active {
+    background: #6B21A8;
+    border-color: #E879F9;
+    color: #FAE8FF;
+}
+.boost-moya-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(56, 189, 248, 0.14));
+    border: 2px solid #C084FC;
+    border-radius: 12px;
+    padding: 10px 14px;
+}
+.boost-moya-banner.res {
+    margin-top: 10px;
+}
+.boost-moya-title {
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: #F5D0FE;
+}
+.boost-moya-sub {
+    font-size: 0.74rem;
+    color: #E9D5FF;
+    font-weight: 700;
+}
+.boost-btn-moya-launch {
+    background: linear-gradient(135deg, #9333EA, #6366F1);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 9px;
+    padding: 8px 14px;
+    font-size: 0.80rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .dncl-jp-note {
+        display: block;
+        margin: 2px 0 4px 24px;
+        width: fit-content;
+        max-width: calc(100% - 28px);
+        white-space: normal;
+    }
+    .boost-glossary-pop {
+        bottom: 10px;
+        width: 94%;
+    }
+    .focus-step-row {
+        flex-wrap: wrap;
+    }
+}

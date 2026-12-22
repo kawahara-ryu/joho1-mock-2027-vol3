@@ -393,7 +393,14 @@
         guide5050Used: {},    // qId -> boolean
         guide5050Reasons: {}, // qId -> Array<{ idx, mark, shortOpt, reason }>
         guideHintClicks: 0,
-        guide5050Clicks: 0
+        guide5050Clicks: 0,
+        // 🔍 理解しながら解ける 6大アップグレード状態
+        focusMode: false,
+        focusIdxBySec: {},    // secId -> number
+        dnclRubyOn: false,
+        glossaryOn: false,
+        formulaOpen: {},      // qId -> boolean
+        moyaSessionOk: {}     // qId -> boolean
     };
 
     // ===== ユーティリティ =====
@@ -449,7 +456,8 @@
             streak: { count: 0, lastDate: '', best: 0 },
             bestByVol: {},
             history: [],
-            wrongBank: {}
+            wrongBank: {},
+            moyaBank: {}
         };
     }
 
@@ -462,7 +470,8 @@
                 streak: Object.assign({ count: 0, lastDate: '', best: 0 }, parsed.streak || {}),
                 bestByVol: parsed.bestByVol || {},
                 history: Array.isArray(parsed.history) ? parsed.history : [],
-                wrongBank: parsed.wrongBank || {}
+                wrongBank: parsed.wrongBank || {},
+                moyaBank: parsed.moyaBank || {}
             });
         } catch (_) {
             return defaultStore();
@@ -902,14 +911,25 @@
         boostState.guideMode = Boolean(enabled);
         if (boostState.guideMode) {
             boostState.guideUsed = true;
+            boostState.glossaryOn = true;
+            boostState.dnclRubyOn = true;
             if (cfg && cfg.state) {
                 cfg.state.timerPaused = true;
             }
-        } else if (cfg && cfg.state && cfg.state.mode !== 'drill') {
-            cfg.state.timerPaused = false;
+        } else {
+            boostState.glossaryOn = false;
+            boostState.dnclRubyOn = false;
+            if (cfg && cfg.state && cfg.state.mode !== 'drill') {
+                cfg.state.timerPaused = false;
+            }
         }
         if (cfg && cfg.updateTimerUI) cfg.updateTimerUI();
         syncGuideExamBtn();
+        if (cfg && cfg.state && cfg.state.currentSecId) {
+            applyDnclRuby(cfg.state.currentSecId);
+            applyGlossaryMarkup(cfg.state.currentSecId);
+            syncStudyToolbarUI(cfg.state.currentSecId);
+        }
         if (rerender && cfg && cfg.rerenderQuestions) {
             cfg.rerenderQuestions();
         }
@@ -1063,8 +1083,21 @@
             </button>
         `).join('');
 
+        const moyaMap = (store.moyaBank && store.moyaBank[cfg.volId]) || {};
+        const moyaCnt = Object.keys(moyaMap).length;
+        const moyaHtml = moyaCnt > 0 ? `
+            <div class="boost-moya-banner" id="boost-moya-banner">
+                <div class="boost-moya-info">
+                    <div class="boost-moya-title">🌀 モヤモヤ復習ボックスに ${moyaCnt}問 登録中！</div>
+                    <div class="boost-moya-sub">「まだモヤる」に印をつけた問題だけを、ガイド＆即解説付きでまとめて撃破できます。</div>
+                </div>
+                <button type="button" id="btn-start-moya-drill" class="boost-btn-moya-launch">🌀 モヤモヤ撃破ドリル（${moyaCnt}問）</button>
+            </div>
+        ` : '';
+
         hub.innerHTML = `
             ${revengeHtml}
+            ${moyaHtml}
             <div class="boost-guide-banner" id="boost-guide-launch-box">
                 <div class="boost-guide-info">
                     <div class="boost-guide-title">🐣 基礎が不安・初めて解く人向け「初心者並走ガイドモード」</div>
@@ -1114,6 +1147,9 @@
 
         const revBtn = $('btn-start-revenge');
         if (revBtn) revBtn.addEventListener('click', startRevengeDrill);
+
+        const moyaBtn = $('btn-start-moya-drill');
+        if (moyaBtn) moyaBtn.addEventListener('click', startMoyaDrill);
 
         const guideStartBtn = $('btn-start-guide-full');
         if (guideStartBtn) guideStartBtn.addEventListener('click', startGuideFullExam);
@@ -1314,6 +1350,14 @@
         }
 
         updateHlUI(secId);
+        // 6大アップグレード：DNCL日本語訳・用語ポップ・空欄仮はめ込みバー配線
+        mountStudyToolbarExtras(secId);
+        applyDnclRuby(secId);
+        applyGlossaryMarkup(secId);
+        if (cfg && cfg.data && Array.isArray(cfg.data.sections)) {
+            const curSec = cfg.data.sections.find((x) => x.id === secId);
+            if (curSec) syncBlankPreviews(curSec);
+        }
     }
 
     // ===== 機能4：設問 ⇔ 本文・DNCL行・図表 ワンクリック自動ジャンプ =====
@@ -1808,6 +1852,45 @@
                 });
                 promptEl.insertAdjacentElement('afterend', jumpBar);
             }
+
+            // 機能5：設問連動「📘 直前公式」＆「🧮 計算の型」ワンタップアシスト
+            const assistBar = document.createElement('div');
+            assistBar.className = 'q-assist-bar';
+            const toraIdx = secIdToToraTab(sec ? sec.id : '');
+            const toraBtn = document.createElement('button');
+            toraBtn.type = 'button';
+            toraBtn.className = 'btn-formula-assist';
+            toraBtn.textContent = `📘 直前公式（${sec && sec.shortTitle ? sec.shortTitle : '公式'}）`;
+            toraBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                if (cfg && cfg.openTora) cfg.openTora(toraIdx);
+            });
+            assistBar.appendChild(toraBtn);
+
+            const calcInfo = findCalcAssistFormula(q);
+            let calcBox = null;
+            if (calcInfo) {
+                const isOpen = Boolean(boostState.formulaOpen[q.id]);
+                const cBtn = document.createElement('button');
+                cBtn.type = 'button';
+                cBtn.className = 'btn-formula-assist calc' + (isOpen ? ' active' : '');
+                cBtn.textContent = isOpen ? '🧮 計算の型を閉じる' : '🧮 計算の型';
+                calcBox = document.createElement('div');
+                calcBox.className = 'calc-assist-box' + (isOpen ? ' show' : '');
+                calcBox.innerHTML = `<div class="calc-assist-title">🧮 ${escapeHtml(calcInfo.title)}</div><div class="calc-assist-formula">${escapeHtml(calcInfo.formula)}</div><div class="calc-assist-tip">💡 ${escapeHtml(calcInfo.tip)}</div>`;
+                cBtn.addEventListener('click', () => {
+                    if (cfg && cfg.sound) cfg.sound.playClick();
+                    boostState.formulaOpen[q.id] = !boostState.formulaOpen[q.id];
+                    const nowOpen = Boolean(boostState.formulaOpen[q.id]);
+                    cBtn.classList.toggle('active', nowOpen);
+                    cBtn.textContent = nowOpen ? '🧮 計算の型を閉じる' : '🧮 計算の型';
+                    calcBox.classList.toggle('show', nowOpen);
+                });
+                assistBar.appendChild(cBtn);
+            }
+            const insertAfterEl = card.querySelector('.guide-panel') || card.querySelector('.q-jump-bar') || promptEl;
+            insertAfterEl.insertAdjacentElement('afterend', assistBar);
+            if (calcBox) assistBar.insertAdjacentElement('afterend', calcBox);
         }
     }
 
@@ -2334,7 +2417,11 @@
                 </div>
                 ${luckyDetailHtml}
             </div>
+            ${buildResultMoyaBannerHtml()}
         `;
+
+        const resMoyaBtn = $('btn-start-moya-drill-res');
+        if (resMoyaBtn) resMoyaBtn.addEventListener('click', startMoyaDrill);
 
         const mbtiInlineBtn = $('btn-open-mbti-inline');
         if (mbtiInlineBtn) mbtiInlineBtn.addEventListener('click', openMbtiCardModal);
@@ -2562,6 +2649,658 @@
         });
     }
 
+    // ========================================================================
+    // 🎓 「理解しながら解ける」6大アップグレード（v2.0）
+    //  1. 1問ずつ集中ナビ ＆ 本文自動リンク
+    //  2. 空欄リアルタイム仮はめ込み ＆ DNCL「1行かんたん日本語訳」トグル
+    //  3. 本文インライン「情報Ⅰ用語ふりがなポップアップ」
+    //  4. 赤ペン解説の「3段構造化 ＆ 誤答ワナ診断」
+    //  5. 設問連動「公式＆計算アシスト」ワンタップ呼び出し
+    //  6. 「わかった！／まだモヤる」納得チェック ＆ モヤモヤ撃破ドリル
+    // ========================================================================
+
+    const GLOSSARY_TERMS_RAW = [
+        ['ソーシャルエンジニアリング', '技術的な穴ではなく、電話・なりすまし・うっかりミスなど「人の心理や隙」を突いてパスワード等を盗む手口。'],
+        ['ルーティングループ', 'ルータの転送設定ミスでパケットがA→B→Aのように同じ場所を回り続け、目的地に届かなくなる現象。'],
+        ['トランザクション', '口座振替の「引出＋入金」など、途中で失敗したら全部やり直す（不可分な）ひとまとまりのDB処理。'],
+        ['ユニバーサルデザイン', '年齢・言語・障害の有無にかかわらず、最初からできるだけ多くの人が使いやすいよう設計する考え方。'],
+        ['要配慮個人情報', '病歴・信条・人種など不当な差別につながり得る個人情報。原則として取得前に本人の同意が必須。'],
+        ['匿名加工情報', '特定の個人を識別できず、元の個人情報へ復元もできないよう加工された統計・利活用向けデータ。'],
+        ['デジタル署名', '送信者が「自分の秘密鍵」で作り、受信者が「送信者の公開鍵」で本人確認＆改ざん検知する仕組み。'],
+        ['ハイブリッド暗号', '本文は高速な「共通鍵暗号」で暗号化し、その共通鍵の受け渡しだけ安全な「公開鍵暗号」を使う併用方式。'],
+        ['接頭語条件', 'どの文字の符号語も、別の文字の符号語の先頭部分にならないルール。区切りなしで一意に復号できる。'],
+        ['ランレングス', '同じ文字や色の連続を「文字＋回数」で短く表す可逆圧縮（連長圧縮）。FAXや単純な画像に強い。'],
+        ['ハフマン符号化', '出現回数が多い文字ほど短いビット、少ない文字ほど長いビットを割り当てる可逆圧縮方式。'],
+        ['推移関数従属', '主キー → A → B のように、非キー項目を経由して別項目が決まる依存関係。第3正規化で表を分ける対象。'],
+        ['更新時異常', '同じデータが複数行に重複しているため、1か所だけ修正して残りを見落とし矛盾が起きるDBトラブル。'],
+        ['二要素認証', '「知識（パスワード）」「所持（スマホ）」「生体（指紋）」の3要素から異なる2種類を組み合わせる認証。'],
+        ['オプトアウト', '本人の事前同意なしで個人情報を第三者提供する際、本人の求めがあれば停止できる仕組み（要配慮は不可）。'],
+        ['多重共線性', '重回帰分析で説明変数どうしの相関が強すぎて、各変数の係数が不安定になり解釈しづらくなる現象。'],
+        ['シンプソンのパラドックス', '全体で見るとある傾向なのに、グループ（層）別に見ると傾向が逆転する現象。層別確認が必須。'],
+        ['残差プロット', '横軸に予測値やx、縦軸に「残差（実測−推定）」を描いた図。0の線付近に均等に散るほど当てはまりが良い。'],
+        ['モンテカルロ法', '乱数（ランダムな点）を大量に発生させて面積や確率を近似的に求めるシミュレーション手法。'],
+        ['大数の法則', 'サイコロや試行の回数を増やすほど、実際の出現割合が理論上の確率に近づいていく法則。'],
+        ['ド・モルガンの法則', '「NOT(A AND B) = (NOT A) OR (NOT B)」など、否定のバーを切るとANDとORが入れ替わる法則。'],
+        ['バブルソート', '隣り合う2要素を比較し、逆順なら入れ替える操作を繰り返して整列するアルゴリズム。'],
+        ['挿入ソート', '先頭側の整列済み部分に、次の1要素を正しい位置へ差し込んでいく整列アルゴリズム。'],
+        ['選択ソート', '未整列部分から最小（または最大）値を探し出し、先頭要素と交換していく整列アルゴリズム。'],
+        ['排他制御', '複数のユーザーが同じ在庫データを同時更新して二重販売等が起きないよう、一時的にロックをかける仕組み。'],
+        ['可逆圧縮', '圧縮したデータを展開すると、元のデータと1ビットも違わず完全に復元できる圧縮方式。'],
+        ['非可逆圧縮', '人が気づきにくい細部（高周波成分など）を間引いて大きく縮める方式。元の状態には完全に戻らない。'],
+        ['公衆送信', 'Webサイト公開や動画投稿など、不特定多数の人が受信できる状態にすること（非営利でも無断はNG）。'],
+        ['マルウェア', 'ウイルス・ワーム・ランサムウェア・スパイウェアなど、悪意を持って作られた不正ソフトウェアの総称。'],
+        ['帰無仮説', '仮説検定で「差がない・効果がない」と仮に置く出発点の仮説。p値が有意水準未満なら棄却する。'],
+        ['有意水準', '「偶然にしては珍しすぎる」と判断する確率のボーダーライン（共通テストでは主に5%＝0.05）。'],
+        ['交絡因子', '見かけ上相関のある2変数（XとY）の両方に影響を与え、擬似相関を生み出す「第3の隠れた要因」。'],
+        ['擬似相関', '直接の因果関係がないのに、交絡因子などのせいで2変数に強い相関があるように見えてしまう現象。'],
+        ['線形探索', '配列の先頭から1つずつ順番に目的の値を探す方法。整列不要だがデータ数に比例して遅くなる。'],
+        ['二分探索', '昇順・降順に整列済みの配列で、中央と比較して探索範囲を半分ずつ削る高速な探索方法。'],
+        ['移動平均', '前後数日分の平均を順に計算して短期のギザギザ（ノイズ）をならし、長期トレンドを見やすくする手法。'],
+        ['決定係数', '回帰モデルがデータのばらつきをどれだけ説明できているかを示す指標（0〜1、1に近いほど当てはまり良）。'],
+        ['標準偏差', 'データが平均値からどれくらい散らばっているかを示す数値。大きいほどばらつきが大きい。'],
+        ['待ち行列', '窓口に順番待ちする客の流れをモデル化したもの。到着間隔とサービス時間の関係で待ち時間が決まる。'],
+        ['絶対参照', '表計算ソフトで数式をコピーしても参照先がズレないよう、列・行の前に「＄」を付けて固定する指定。'],
+        ['外部キー', '別の表の主キーを参照し、リレーショナルデータベースで表と表を関連付けるための列。'],
+        ['正規化', '重複や更新漏れを防ぐため、一定のルールに従って1つの大きな表を複数の小さな表へ分割整理すること。'],
+        ['著作権', 'イラスト・文章・音楽・プログラムなどの創作物を保護する権利。届出不要で創作した瞬間に発生する。'],
+        ['肖像権', '自分の顔や姿を無断で撮影・公開されないよう主張できる人格的な権利。公道でも鮮明な公開は要注意。'],
+        ['情報落ち', 'とても大きな数と極小の数を足し算したとき、小さい側の値が桁あふれで無視されて消えてしまう誤差。'],
+        ['丸め誤差', '0.1を2進数の無限小数で表すときなど、桁数の上限で切り捨て・四捨五入して生じる小さな誤差。'],
+        ['桁落ち', 'ほぼ等しい2つの浮動小数点数を引き算したとき、有効数字が大きく減ってしまう計算誤差。'],
+        ['標本化', 'アナログ波形を一定の時間間隔で区切り、離散的な点として取り出す処理（デジタル化の第1段階）。'],
+        ['量子化', '標本化したアナログ値を、用意した段階（ビット数）の整数値へ丸める処理（デジタル化の第2段階）。'],
+        ['符号化', '量子化した数値を0と1の2進数ビット列へ変換して記録する処理（デジタル化の第3段階）。'],
+        ['2の補数', '2進数で負の数を表す定番方式。全ビットを反転（0⇔1）して最後に+1すると作れる。'],
+        ['サブネット', '大きなネットワークを分割した区画。IPとサブネットマスクをAND演算して同じネットワークか判定する。'],
+        ['パリティ', 'データ列の1の個数が偶数（または奇数）になるよう検査ビットを1bit付け、1ビット誤りを検出する仕組み。'],
+        ['認証局', '公開鍵が本当に正当な運営者のものかをデジタル証明書で保証する信頼された第三者機関（CA）。'],
+        ['公開鍵', '誰に配布しても安全なペアの片割れ。「暗号化」や「署名の検証」に使われる。'],
+        ['秘密鍵', '本人だけが厳重に管理するペアの片割れ。「暗号文の復号」や「署名の作成」に使われる。'],
+        ['ハッシュ', '任意のデータから固定長の要約値（ハッシュ値）を作る一方向計算。元の文には戻せず改ざん検知に使う。'],
+        ['二峰性', 'ヒストグラムで山が2つ見える分布。異なる集団が混ざっているサインで、箱ひげ図からは見抜けない。'],
+        ['外れ値', '他のデータから極端に離れた1点。平均値や相関係数を大きく歪めるため散布図で必ず確認する。'],
+        ['主キー', '表の各行を1つに特定する列。重複なし＆空欄（NULL）なしが絶対ルール。'],
+        ['引用', '自分の文章が「主」・他人の文章が「従」であり、明確に区別し出所を明示すれば許諾なく使える著作権例外。'],
+        ['外挿', '観測データの範囲を大きく超えた領域まで回帰直線などを延長して予測すること（精度低下に注意）。'],
+        ['残差', '「実測値 − 推定値（予測値）」の差。プラスなら予測より上振れ、マイナスなら下振れ。'],
+        ['UTF-8', '世界の文字を1〜4バイトの可変長で表す標準的な文字コード。英数字は1B、日本語の多くは3B。'],
+        ['DHCP', 'ネットワークに接続した端末へIPアドレスやゲートウェイ等を自動で割り当てる仕組み。'],
+        ['GROUP BY', 'SQLで指定した列の値が同じ行をグループ化し、合計・平均・件数などを集計する句。'],
+        ['JOIN', 'SQLで主キーや外部キーを条件にして2つの表を横に結合する命令。'],
+        ['DNS', 'ドメイン名（例：example.com）とIPアドレスを相互に変換するインターネットの電話帳。'],
+        ['NAT', 'プライベートIPアドレスとグローバルIPアドレスをルータで相互変換する技術。'],
+        ['TTL', 'パケットの生存時間（経由できるルータ上限）。ループによる無限循環を防ぎ0で破棄される。'],
+        ['SQL', 'リレーショナルデータベースからデータの検索・抽出・集計・更新を行うための標準言語。']
+    ].sort((a, b) => b[0].length - a[0].length);
+
+    const GLOSSARY_MAP = {};
+    GLOSSARY_TERMS_RAW.forEach(([k, v]) => { GLOSSARY_MAP[k] = v; });
+
+    function secIdToToraTab(secId) {
+        if (!secId) return 0;
+        if (secId === 'sec1') return 0;
+        if (secId === 'sec2') return 1;
+        if (secId.startsWith('sec3')) return 2;
+        if (secId === 'sec4') return 3;
+        return 0;
+    }
+
+    const CALC_ASSIST_RULES = [
+        { keys: ['音声', 'PCM', '標本化', '量子化', '録音'], title: 'PCM音声データ量の公式', formula: 'データ量(B) = 標本化(Hz) × 量子化(bit) × ch × 秒 ÷ 8', tip: '最後に「bitかByteか（÷8）」と「1KB=1000か1024か」を確認！' },
+        { keys: ['動画', 'フレーム', 'fps'], title: '動画データ量の公式', formula: '1枚分(B) = 横×縦×色bit÷8 ／ 全体 = 1枚分 × fps × 秒', tip: '圧縮率（例：1/10）があれば最後に掛ける。' },
+        { keys: ['画像', '画素', 'ピクセル', '解像度'], title: '画像データ量の公式', formula: 'データ量(B) = 横画素 × 縦画素 × 1画素bit ÷ 8', tip: 'フルカラー24bitは1画素あたり3Byte。' },
+        { keys: ['ハフマン'], title: 'ハフマン符号の総ビット数', formula: '総bit = Σ(各文字の符号長 × 出現回数)', tip: '比較相手の固定長は 2^k >= 種類数 を満たす最小の k bit。' },
+        { keys: ['圧縮率', 'ランレングス', '連長'], title: '圧縮率の公式', formula: '圧縮率 = 圧縮後のデータ量 ÷ 圧縮前のデータ量', tip: '「削減率」を聞かれたら 1 − 圧縮率！読み違いに注意。' },
+        { keys: ['UTF-8', '文字コード'], title: 'UTF-8 3バイト復号の型', formula: '1110xxxx 10xxxxxx 10xxxxxx → xを16bit連結 → 4bitずつ16進', tip: '先頭制御ビット（1110 / 10 / 10）を除いた x だけ取り出す。' },
+        { keys: ['補数', '2進', '16進'], title: '2の補数・基数変換の型', formula: '2の補数 = 全ビット反転 + 1 ／ 2進4桁 = 16進1桁', tip: '8bitなら重み 128, 64, 32, 16, 8, 4, 2, 1。' },
+        { keys: ['サブネット', 'IPv4'], title: 'サブネット計算の型', formula: 'ネットワーク部 = IPアドレス AND サブネットマスク', tip: 'ホスト部の「全0＝NWアドレス」「全1＝ブロードキャスト」。' },
+        { keys: ['パリティ'], title: '偶数パリティ検算の型', formula: '各行・各列の「1の個数」が偶数になるよう確認', tip: 'エラー行とエラー列が交わる1マスが反転したビット！' },
+        { keys: ['待ち行列', '窓口'], title: '待ち行列シミュレーションの型', formula: '開始 = max(到着, 前客の終了) ／ 待ち = 開始 − 到着', tip: '1行ずつ表に時刻を埋めて検算するのが最確実。' },
+        { keys: ['リボ', '利息', '複利', '残高'], title: '利率・返済計算の型', formula: '今月利息 = 前月残高 × 年利 ÷ 12 ／ 新残高 = 前月残高 + 利息 − 返済額', tip: '元利均等か元金定額か、表の定義を確認しよう。' },
+        { keys: ['モンテカルロ'], title: 'モンテカルロ法 π近似', formula: 'π ≈ 4 × (四分円内の点数 ÷ 全試行点数)', tip: '四分円の判定条件は x*x + y*y <= 1。' },
+        { keys: ['二分探索'], title: '二分探索の計算回数', formula: 'mid = (left + right) ÷ 2（切り捨て） ／ 最大回数 ≈ ceil(log2(n+1))', tip: 'n=1000なら 2^10=1024 なので最大10回程度！' },
+        { keys: ['バブル', '選択', '挿入', '比較回数'], title: 'ソート比較回数の基本', formula: '全比較回数 = n × (n - 1) ÷ 2', tip: '早期終了フラグ付きバブルは整列済みなら n-1 回で終了。' },
+        { keys: ['移動平均'], title: '移動平均の公式', formula: 'k日移動平均 = 連続k日分の合計 ÷ k', tip: '幅kを広げると滑らかになるが両端の欠落が増える。' },
+        { keys: ['残差'], title: '残差の公式', formula: '残差 = 実測値 − 推定値（回帰値）', tip: '0より上なら上振れ、±3σを超えたら外れ値候補。' },
+        { keys: ['帯グラフ', '割合', '構成比'], title: '帯グラフの実数検算', formula: '実数 = そのグループの母数（合計人数） × 割合(%) ÷ 100', tip: '割合が高くても母数が少なければ実数は小さくなる！' },
+        { keys: ['偏差値', '標準化'], title: '標準化・偏差値の公式', formula: 'z = (値 − 平均) ÷ 標準偏差 ／ 偏差値 = 50 + 10 × z', tip: '平均ぴったりなら z=0、偏差値50。' },
+        { keys: ['仮説検定', 'p値', '有意水準'], title: '仮説検定の判定ルール', formula: 'p値 < 有意水準(例:0.05) → 帰無仮説を棄却（差がある）', tip: 'p値が大きいときは「棄却できない」（差があると言えない）。' }
+    ];
+
+    function findCalcAssistFormula(q) {
+        const hay = `${q.unit || ''} ${q.prompt || ''}`;
+        for (const r of CALC_ASSIST_RULES) {
+            if (r.keys.some((k) => hay.includes(k))) return r;
+        }
+        return null;
+    }
+
+    function translateDnclLine(rawText) {
+        const t = rawText.replace(/^\s*\d+\s*/, '').trim();
+        if (!t || t.startsWith('#')) return t.startsWith('#') ? 'メモ行' : '';
+        if (/^関数\s+([A-Za-z0-9_]+)\(([^)]*)\)\s*を定義/.test(t)) return '処理のまとまり（関数）を定義';
+        if (/繰り返しを抜ける/.test(t)) return '条件を満たしたのでループを強制終了（break）';
+        if (/そうでなくもし/.test(t)) return '前の条件が外れて、次の条件に合うなら';
+        if (/そうでなければ/.test(t)) return 'どの条件にも合わなければ';
+        if (/もし.*ならば/.test(t)) return 'この条件が成り立つときだけ実行';
+        if (/から\s*n\s*-\s*2\s*まで/.test(t)) return '隣と比べるため最後の1つ手前まで反復';
+        if (/から\s*n\s*-\s*1\s*まで/.test(t)) return '配列の先頭から末尾まで全部チェック';
+        if (/の間繰り返す/.test(t)) return '条件が成り立つあいだずっと反復（無限ループ注意）';
+        if (/繰り返す/.test(t)) return '回数を決めてループ実行';
+        if (/を返す/.test(t)) return '計算結果を呼び出し元へ戻す';
+        if (/表示する\(/.test(t)) return '結果を画面に出力して確認';
+        if (/要素数\(/.test(t)) return '配列にいくつ要素が入っているか取得';
+        if (/÷\s*2/.test(t)) return '2で割った商（切り捨て）で中央などを計算';
+        if (/tmp/.test(t)) return '上書きで消えないよう値を一時退避（交換テクニック）';
+        if (/Copy/.test(t)) return '元の配列を壊さないよう複製側を読み書き';
+        if (/=\s*[A-Za-z0-9_]+\s*\+\s*1\b/.test(t)) return 'カウンターを1つ増やす';
+        if (/=\s*[A-Za-z0-9_]+\s*-\s*1\b/.test(t)) return '値を1つ減らす';
+        if (/%/.test(t)) return '割り算の「余り」を計算';
+        if (/\[[a-z]+\]\[[a-z]+\]/.test(t)) return '2次元配列（表）の行と列を参照';
+        if (/=\s*0\b/.test(t)) return '変数を0で初期化（スタート準備）';
+        if (/=\s*-1\b/.test(t)) return '「まだ見つかっていない」印として-1を代入';
+        return '';
+    }
+
+    function applyDnclRuby(secId) {
+        const content = $('passage-content');
+        if (!content) return;
+        content.querySelectorAll('.dncl-jp-note').forEach((n) => n.remove());
+        if (!boostState.dnclRubyOn) return;
+        content.querySelectorAll('.dncl-line').forEach((lnEl) => {
+            if (lnEl.classList.contains('dncl-empty')) return;
+            const note = translateDnclLine(lnEl.textContent || '');
+            if (!note) return;
+            const span = document.createElement('span');
+            span.className = 'dncl-jp-note';
+            span.textContent = `💡 ${note}`;
+            lnEl.appendChild(span);
+        });
+    }
+
+    function closeGlossaryPop() {
+        const pop = $('boost-glossary-pop');
+        if (pop) pop.classList.remove('show');
+    }
+
+    function showGlossaryPop(term) {
+        const desc = GLOSSARY_MAP[term];
+        if (!desc) return;
+        let pop = $('boost-glossary-pop');
+        if (!pop) {
+            pop = document.createElement('div');
+            pop.id = 'boost-glossary-pop';
+            pop.className = 'boost-glossary-pop';
+            pop.innerHTML = `<div class="gl-pop-head"><strong id="gl-pop-title"></strong><button type="button" id="gl-pop-close" class="gl-pop-close" aria-label="閉じる">✕</button></div><div id="gl-pop-body" class="gl-pop-body"></div>`;
+            document.body.appendChild(pop);
+            const cBtn = pop.querySelector('#gl-pop-close');
+            if (cBtn) cBtn.addEventListener('click', closeGlossaryPop);
+        }
+        const tEl = pop.querySelector('#gl-pop-title');
+        const bEl = pop.querySelector('#gl-pop-body');
+        if (tEl) tEl.textContent = `📖 ${term}`;
+        if (bEl) bEl.textContent = desc;
+        pop.classList.add('show');
+        if (cfg && cfg.sound) cfg.sound.playClick();
+    }
+
+    function unwrapGlossaryTerms(root) {
+        if (!root) return;
+        root.querySelectorAll('button.glossary-term').forEach((btn) => {
+            const txt = document.createTextNode(btn.textContent || '');
+            btn.replaceWith(txt);
+        });
+        root.normalize();
+    }
+
+    function applyGlossaryMarkup() {
+        const content = $('passage-content');
+        if (!content) return;
+        unwrapGlossaryTerms(content);
+        if (!boostState.glossaryOn) {
+            closeGlossaryPop();
+            return;
+        }
+        const usedCount = {};
+        const targets = content.querySelectorAll('.sub-block p, .dlg-line span:not(.dlg-sp), .exam-cond-box li, .exam-lead-box p');
+        const termKeys = GLOSSARY_TERMS_RAW.map((x) => x[0]);
+        targets.forEach((el) => {
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+                acceptNode(node) {
+                    const p = node.parentElement;
+                    if (!p) return NodeFilter.FILTER_REJECT;
+                    if (p.closest('.dncl-block, code, svg, button, .glossary-term, .blank-chip, .uline-tag')) {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    return node.nodeValue && node.nodeValue.trim().length >= 2
+                        ? NodeFilter.FILTER_ACCEPT
+                        : NodeFilter.FILTER_REJECT;
+                }
+            });
+            const nodes = [];
+            let cur;
+            while ((cur = walker.nextNode())) nodes.push(cur);
+            nodes.forEach((tNode) => {
+                const text = tNode.nodeValue;
+                let earliest = null;
+                for (let i = 0; i < termKeys.length; i++) {
+                    const term = termKeys[i];
+                    if ((usedCount[term] || 0) >= 2) continue;
+                    const idx = text.indexOf(term);
+                    if (idx >= 0) {
+                        if (!earliest || idx < earliest.idx || (idx === earliest.idx && term.length > earliest.term.length)) {
+                            earliest = { term, idx };
+                        }
+                    }
+                }
+                if (!earliest) return;
+                const frag = document.createDocumentFragment();
+                const before = text.slice(0, earliest.idx);
+                const after = text.slice(earliest.idx + earliest.term.length);
+                if (before) frag.appendChild(document.createTextNode(before));
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'glossary-term';
+                btn.dataset.term = earliest.term;
+                btn.textContent = earliest.term;
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    showGlossaryPop(earliest.term);
+                });
+                frag.appendChild(btn);
+                if (after) frag.appendChild(document.createTextNode(after));
+                usedCount[earliest.term] = (usedCount[earliest.term] || 0) + 1;
+                tNode.replaceWith(frag);
+            });
+        });
+    }
+
+    function syncStudyToolbarUI(secId) {
+        const gBtn = $('btn-glossary-toggle');
+        if (gBtn) {
+            gBtn.classList.toggle('on', boostState.glossaryOn);
+            gBtn.textContent = boostState.glossaryOn ? '📖 用語解説: ON' : '📖 用語解説: OFF';
+        }
+        const rBtn = $('btn-dncl-ruby-toggle');
+        if (rBtn) {
+            rBtn.classList.toggle('on', boostState.dnclRubyOn);
+            rBtn.textContent = boostState.dnclRubyOn ? '🇯🇵 DNCL日本語訳: ON' : '🇯🇵 DNCL日本語訳: OFF';
+        }
+    }
+
+    function mountStudyToolbarExtras(secId) {
+        const content = $('passage-content');
+        const left = content ? content.querySelector('.passage-toolbar-left') : null;
+        if (!content || !left) return;
+        if (!$('btn-glossary-toggle')) {
+            const gBtn = document.createElement('button');
+            gBtn.type = 'button';
+            gBtn.id = 'btn-glossary-toggle';
+            gBtn.className = 'btn-hl-tool study-toggle';
+            gBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.glossaryOn = !boostState.glossaryOn;
+                applyGlossaryMarkup();
+                syncStudyToolbarUI(secId);
+            });
+            left.appendChild(gBtn);
+        }
+        const hasDncl = content.querySelectorAll('.dncl-block').length > 0;
+        const existRuby = $('btn-dncl-ruby-toggle');
+        if (hasDncl && !existRuby) {
+            const rBtn = document.createElement('button');
+            rBtn.type = 'button';
+            rBtn.id = 'btn-dncl-ruby-toggle';
+            rBtn.className = 'btn-hl-tool study-toggle';
+            rBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.dnclRubyOn = !boostState.dnclRubyOn;
+                applyDnclRuby(secId);
+                syncStudyToolbarUI(secId);
+            });
+            left.appendChild(rBtn);
+        } else if (!hasDncl && existRuby) {
+            existRuby.remove();
+        }
+        syncStudyToolbarUI(secId);
+    }
+
+    function syncBlankPreviews(sec) {
+        const content = $('passage-content');
+        if (!content || !sec || !cfg || !cfg.state) return;
+        const chips = content.querySelectorAll('.blank-chip');
+        if (!chips.length) return;
+        const ansByLabel = {};
+        (sec.questions || []).forEach((q) => {
+            const sh = cfg.state.shuffledMap && cfg.state.shuffledMap[q.id];
+            const chosen = cfg.state.answers && cfg.state.answers[q.id];
+            if (!sh) return;
+            let text = '';
+            if (Array.isArray(chosen) && chosen.length > 0) {
+                text = chosen.slice().sort((a, b) => a - b).map((i) => sh.opts[i] || '').join('・');
+            } else if (chosen !== undefined && sh.opts[chosen] !== undefined) {
+                text = sh.opts[chosen];
+            }
+            if (text) {
+                const normLbl = String(q.label || '').replace(/[\s【】]/g, '');
+                ansByLabel[normLbl] = text.length > 22 ? text.slice(0, 22) + '…' : text;
+            }
+        });
+        chips.forEach((ch) => {
+            if (!ch.dataset.origText) ch.dataset.origText = ch.textContent || '';
+            const norm = ch.dataset.origText.replace(/[\s【】]/g, '');
+            const preview = ansByLabel[norm];
+            if (preview) {
+                ch.classList.add('blank-filled');
+                ch.innerHTML = `<span class="blank-lbl">【${escapeHtml(norm)}】</span><span class="blank-val">${escapeHtml(preview)}</span>`;
+            } else {
+                ch.classList.remove('blank-filled');
+                ch.textContent = ch.dataset.origText;
+            }
+        });
+    }
+
+    function getMoyaMap() {
+        const st = loadStore();
+        return (cfg && st.moyaBank && st.moyaBank[cfg.volId]) || {};
+    }
+
+    function setMoyaState(q, secId, isMoya) {
+        if (!cfg || !q) return;
+        const st = loadStore();
+        if (!st.moyaBank) st.moyaBank = {};
+        if (!st.moyaBank[cfg.volId]) st.moyaBank[cfg.volId] = {};
+        if (isMoya) {
+            st.moyaBank[cfg.volId][q.id] = { unit: q.unit || '', label: q.label || '', secId: secId || '', ts: Date.now() };
+            delete boostState.moyaSessionOk[q.id];
+        } else {
+            delete st.moyaBank[cfg.volId][q.id];
+            boostState.moyaSessionOk[q.id] = true;
+        }
+        saveStore(st);
+    }
+
+    function createMoyaCheckRow(q, secId) {
+        const row = document.createElement('div');
+        row.className = 'moya-check-row';
+        const isMoya = Boolean(getMoyaMap()[q.id]);
+        const isOk = !isMoya && Boolean(boostState.moyaSessionOk[q.id]);
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.className = 'btn-moya ok' + (isOk ? ' active' : '');
+        okBtn.textContent = isOk ? '✅ 腑に落ちた！（済）' : '✅ 腑に落ちた！';
+        const ngBtn = document.createElement('button');
+        ngBtn.type = 'button';
+        ngBtn.className = 'btn-moya ng' + (isMoya ? ' active' : '');
+        ngBtn.textContent = isMoya ? '🌀 まだモヤる（登録済）' : '🌀 まだモヤる（要復習）';
+        okBtn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playSuccess();
+            setMoyaState(q, secId, false);
+            okBtn.classList.add('active');
+            okBtn.textContent = '✅ 腑に落ちた！（済）';
+            ngBtn.classList.remove('active');
+            ngBtn.textContent = '🌀 まだモヤる（要復習）';
+        });
+        ngBtn.addEventListener('click', () => {
+            if (cfg && cfg.sound) cfg.sound.playClick();
+            setMoyaState(q, secId, true);
+            ngBtn.classList.add('active');
+            ngBtn.textContent = '🌀 まだモヤる（登録済）';
+            okBtn.classList.remove('active');
+            okBtn.textContent = '✅ 腑に落ちた！';
+        });
+        const lbl = document.createElement('span');
+        lbl.className = 'moya-lbl';
+        lbl.textContent = '納得度チェック：';
+        row.appendChild(lbl);
+        row.appendChild(okBtn);
+        row.appendChild(ngBtn);
+        return row;
+    }
+
+    function buildResultMoyaBannerHtml() {
+        const moyaCnt = Object.keys(getMoyaMap()).length;
+        if (moyaCnt <= 0) return '';
+        return `
+            <div class="boost-moya-banner res" id="boost-moya-banner-res">
+                <div class="boost-moya-info">
+                    <div class="boost-moya-title">🌀 「まだモヤる」登録中：${moyaCnt}問</div>
+                    <div class="boost-moya-sub">納得いくまで、ガイド＆即解説付きでまとめて解き直そう！</div>
+                </div>
+                <button type="button" id="btn-start-moya-drill-res" class="boost-btn-moya-launch">🌀 モヤモヤ撃破ドリル（${moyaCnt}問）</button>
+            </div>
+        `;
+    }
+
+    function startMoyaDrill() {
+        if (!cfg || !cfg.data || !cfg.startExam) return;
+        const map = getMoyaMap();
+        const qIds = Object.keys(map);
+        if (qIds.length === 0) return;
+        const secSet = new Set();
+        cfg.data.sections.forEach((sec) => {
+            if (sec.questions.some((q) => map[q.id])) secSet.add(sec.id);
+        });
+        const secIds = Array.from(secSet);
+        if (secIds.length === 0) return;
+        boostState.drillKind = 'moya';
+        cfg.startExam('drill', secIds, Math.max(300, qIds.length * 120), qIds);
+        applyGuideModeState(true, true);
+        const badge = $('exam-mode-badge');
+        if (badge) badge.textContent = `🌀 モヤモヤ撃破ドリル（${qIds.length}問・ガイド＆即解説）`;
+        showCheer('custom', 'モヤモヤ撃破ドリル起動！納得したら「✅ 腑に落ちた！」を押してスッキリ消そう！');
+    }
+
+    function buildStructuredExplainInnerHtml(q, sh, chosen, isCorrect, isAnswered) {
+        const rawExp = String(q.explain || '').trim();
+        const parts = rawExp.split(/(?<=。)/).map((s) => s.trim()).filter(Boolean);
+        const core = parts[0] || rawExp;
+        const rest = parts.slice(1).join(' ');
+        const highlightFormula = (txt) => escapeHtml(txt).replace(/([0-9][0-9.,\s+\-×÷=^/（）()]*[0-9a-zA-Z%]+)/g, (m) => {
+            return /[+\-×÷=^/]/.test(m) && m.length >= 4 ? `<span class="exp-formula">${m}</span>` : m;
+        });
+
+        let trapHtml = '';
+        if (!isCorrect && isAnswered && sh && Array.isArray(sh.ansList)) {
+            let wrongIdx = -1;
+            if (Array.isArray(chosen)) {
+                wrongIdx = chosen.find((i) => !sh.ansList.includes(i));
+                if (wrongIdx === undefined) wrongIdx = -1;
+            } else if (typeof chosen === 'number' && !sh.ansList.includes(chosen)) {
+                wrongIdx = chosen;
+            }
+            if (wrongIdx >= 0 && sh.opts && sh.opts[wrongIdx] !== undefined) {
+                const reason = buildElimReason(q, sh, wrongIdx);
+                trapHtml = `<div class="exp-step-trap"><div class="exp-step-tag trap">⚠️ あなたが選んだ誤答のワナ</div><div class="exp-step-body">${escapeHtml(reason)}</div></div>`;
+            }
+        }
+
+        const ruleRaw = String(findUnitGuideHint(q) || '').split('。')[0];
+        const ruleHtml = ruleRaw
+            ? `<div class="exp-step-rule"><span class="exp-rule-tag">📌 1行鉄則</span>${escapeHtml(ruleRaw)}。</div>`
+            : '';
+
+        return `
+            <div class="exp-3step">
+                <div class="exp-step-core"><div class="exp-step-tag core">🎯 ズバリ結論・要点</div><div class="exp-step-body">${highlightFormula(core)}</div></div>
+                ${rest ? `<div class="exp-step-calc"><div class="exp-step-tag calc">🧮 根拠・計算ステップ</div><div class="exp-step-body">${highlightFormula(rest)}</div></div>` : ''}
+                ${trapHtml}
+                ${ruleHtml}
+            </div>
+        `;
+    }
+
+    function applyFocusModeUI(sec) {
+        const paneQ = $('pane-questions');
+        const listEl = $('questions-list');
+        if (!paneQ || !listEl || !sec) return;
+        const cards = Array.from(listEl.querySelectorAll('.q-card[data-qid]'));
+        let bar = $('boost-focus-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'boost-focus-bar';
+            bar.className = 'focus-nav-bar';
+            listEl.parentElement.insertBefore(bar, listEl);
+        }
+        if (cards.length <= 1) {
+            bar.style.display = 'none';
+            cards.forEach((c) => c.classList.remove('focus-hidden'));
+            return;
+        }
+        bar.style.display = 'flex';
+        const secId = sec.id;
+        let idx = boostState.focusIdxBySec[secId] || 0;
+        if (idx < 0) idx = 0;
+        if (idx >= cards.length) idx = cards.length - 1;
+        boostState.focusIdxBySec[secId] = idx;
+
+        cards.forEach((c, i) => {
+            c.classList.toggle('focus-hidden', boostState.focusMode && i !== idx);
+        });
+
+        const curCard = cards[idx];
+        const curQId = curCard ? curCard.dataset.qid : '';
+        const curQ = (sec.questions || []).find((x) => x.id === curQId) || null;
+
+        let navHtml = '';
+        if (boostState.focusMode) {
+            const dots = cards.map((c, i) => {
+                const qid = c.dataset.qid;
+                const qObj = (sec.questions || []).find((x) => x.id === qid);
+                const lbl = qObj ? qObj.label : String(i + 1);
+                const doneCls = c.classList.contains('answered') ? ' done' : '';
+                const flagCls = c.classList.contains('flagged') ? ' flagged' : '';
+                const curCls = i === idx ? ' active' : '';
+                return `<button type="button" class="focus-dot-btn${doneCls}${flagCls}${curCls}" data-fidx="${i}">${escapeHtml(lbl)}</button>`;
+            }).join('');
+            navHtml = `
+                <div class="focus-step-row">
+                    <button type="button" id="btn-focus-prev" class="focus-arrow-btn" ${idx === 0 ? 'disabled' : ''}>◀ 前</button>
+                    <span class="focus-pos-label">空欄【${escapeHtml(curQ ? curQ.label : String(idx + 1))}】(${idx + 1}/${cards.length})</span>
+                    <button type="button" id="btn-focus-next" class="focus-arrow-btn" ${idx === cards.length - 1 ? 'disabled' : ''}>次 ▶</button>
+                </div>
+                <div class="focus-dots-row">${dots}</div>
+            `;
+        }
+
+        bar.innerHTML = `
+            <div class="focus-top-row">
+                <button type="button" id="btn-focus-mode-toggle" class="btn-focus-toggle ${boostState.focusMode ? 'on' : ''}">
+                    ${boostState.focusMode ? '🔍 1問集中: ON（一覧へ戻す）' : '📋 一覧表示中 → 🔍 1問集中へ'}
+                </button>
+                ${boostState.focusMode ? '<span class="focus-tip">切替で左ペインも自動移動</span>' : ''}
+            </div>
+            ${navHtml}
+        `;
+
+        const jumpSilent = (q) => {
+            if (!q || window.innerWidth <= 960) return;
+            const refs = extractRefs(q);
+            if (!refs || !refs.length) return;
+            const target = findPassageTarget(refs[0]);
+            if (!target) return;
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.querySelectorAll('.boost-jump-flash').forEach((el) => el.classList.remove('boost-jump-flash'));
+            target.classList.add('boost-jump-flash');
+            setTimeout(() => target.classList.remove('boost-jump-flash'), 2000);
+        };
+
+        const tog = $('btn-focus-mode-toggle');
+        if (tog) {
+            tog.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.focusMode = !boostState.focusMode;
+                applyFocusModeUI(sec);
+                if (boostState.focusMode && curQ) jumpSilent(curQ);
+            });
+        }
+        const prevBtn = $('btn-focus-prev');
+        if (prevBtn) {
+            prevBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.focusIdxBySec[secId] = Math.max(0, idx - 1);
+                applyFocusModeUI(sec);
+                const nextCard = cards[boostState.focusIdxBySec[secId]];
+                const nq = nextCard ? (sec.questions || []).find((x) => x.id === nextCard.dataset.qid) : null;
+                jumpSilent(nq);
+            });
+        }
+        const nextBtn = $('btn-focus-next');
+        if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.focusIdxBySec[secId] = Math.min(cards.length - 1, idx + 1);
+                applyFocusModeUI(sec);
+                const nextCard = cards[boostState.focusIdxBySec[secId]];
+                const nq = nextCard ? (sec.questions || []).find((x) => x.id === nextCard.dataset.qid) : null;
+                jumpSilent(nq);
+            });
+        }
+        bar.querySelectorAll('.focus-dot-btn').forEach((db) => {
+            db.addEventListener('click', () => {
+                if (cfg && cfg.sound) cfg.sound.playClick();
+                boostState.focusIdxBySec[secId] = Number(db.dataset.fidx || 0);
+                applyFocusModeUI(sec);
+                const nextCard = cards[boostState.focusIdxBySec[secId]];
+                const nq = nextCard ? (sec.questions || []).find((x) => x.id === nextCard.dataset.qid) : null;
+                jumpSilent(nq);
+            });
+        });
+    }
+
+    function afterRenderQuestions(sec) {
+        if (!sec || !cfg || !cfg.state) return;
+        // 機能2：左ペイン空欄の仮はめ込み同期
+        syncBlankPreviews(sec);
+        // 機能4＆6：即時解説を3段構造化＆納得度チェック付与
+        document.querySelectorAll('#questions-list .q-card[data-qid]').forEach((card) => {
+            const expEl = card.querySelector('.instant-explain');
+            if (!expEl || expEl.dataset.structured === '1') return;
+            const qId = card.dataset.qid;
+            const q = (sec.questions || []).find((x) => x.id === qId);
+            if (!q) return;
+            const sh = cfg.state.shuffledMap && cfg.state.shuffledMap[qId];
+            const chosen = cfg.state.answers && cfg.state.answers[qId];
+            const isAns = cfg.isQuestionAnswered ? cfg.isQuestionAnswered(q) : chosen !== undefined;
+            const isOk = cfg.isQuestionCorrect ? cfg.isQuestionCorrect(q) : false;
+            const headStrong = expEl.querySelector('strong');
+            const headHtml = headStrong ? headStrong.outerHTML : '';
+            const revLink = expEl.querySelector('a.inline-review-link');
+            const revHtml = revLink ? revLink.outerHTML : '';
+            expEl.innerHTML = `${headHtml}${buildStructuredExplainInnerHtml(q, sh, chosen, isOk, isAns)}${revHtml ? `<div class="exp-rev-wrap">${revHtml}</div>` : ''}`;
+            expEl.dataset.structured = '1';
+            if (!card.querySelector('.moya-check-row')) {
+                expEl.insertAdjacentElement('afterend', createMoyaCheckRow(q, sec.id));
+            }
+        });
+        // 機能1：1問集中ナビ描画
+        applyFocusModeUI(sec);
+    }
+
+    function afterRenderDetailList(res, filterMode) {
+        if (!res || !Array.isArray(res.details) || !cfg || !cfg.state) return;
+        const listEl = $('res-detail-list');
+        if (!listEl) return;
+        const items = filterMode === 'wrong'
+            ? res.details.filter((d) => !d.isCorrect)
+            : res.details;
+        const cards = listEl.querySelectorAll('.detail-item');
+        cards.forEach((card, i) => {
+            const d = items[i];
+            if (!d || !d.q) return;
+            const expEl = card.querySelector('.detail-exp');
+            if (expEl && expEl.dataset.structured !== '1') {
+                const sh = cfg.state.shuffledMap && cfg.state.shuffledMap[d.q.id];
+                const isAns = Array.isArray(d.chosen) ? d.chosen.length > 0 : d.chosen !== undefined;
+                expEl.innerHTML = `<strong>🖊️ 赤ペン3段解説：</strong>${buildStructuredExplainInnerHtml(d.q, sh, d.chosen, d.isCorrect, isAns)}`;
+                expEl.dataset.structured = '1';
+            }
+            if (!card.querySelector('.moya-check-row')) {
+                card.appendChild(createMoyaCheckRow(d.q, d.sec ? d.sec.id : ''));
+            }
+        });
+    }
+
     // ===== 公開API =====
     const MockBoost = {
         init(config) {
@@ -2575,6 +3314,7 @@
 
         onShowTitle() {
             boostState.inExam = false;
+            closeGlossaryPop();
             renderExamTsumiGear();
             hideCheer();
             renderTitleHub();
@@ -2582,6 +3322,7 @@
 
         onStartExam(mode) {
             boostState.inExam = true;
+            closeGlossaryPop();
             boostState.gearFolded = window.innerWidth <= 820;
             boostState.gearMsgSet = false;
             ensureExamTsumiGear();
@@ -2596,6 +3337,11 @@
             boostState.guide5050Reasons = {};
             boostState.guideHintClicks = 0;
             boostState.guide5050Clicks = 0;
+            boostState.focusIdxBySec = {};
+            boostState.formulaOpen = {};
+            boostState.moyaSessionOk = {};
+            boostState.glossaryOn = false;
+            boostState.dnclRubyOn = false;
             // 大問別起動時に「大問別もガイド付き」チェックがONなら自動ガイドON、それ以外はOFF初期化（ガイドフル起動時は直後にtrue化）
             const autoSingleGuide = (mode === 'single' && boostState.guideSinglePref);
             boostState.guideMode = autoSingleGuide;
@@ -2631,6 +3377,7 @@
         },
 
         onPassageRendered(secId) {
+            closeGlossaryPop();
             enhancePassage(secId);
         },
 
@@ -2670,6 +3417,7 @@
 
         onSubmitResult(res) {
             boostState.inExam = false;
+            closeGlossaryPop();
             renderExamTsumiGear();
             hideCheer();
             renderResultBoostPanel(res);
@@ -2689,6 +3437,14 @@
 
         getStore() {
             return loadStore();
+        },
+
+        afterRenderQuestions(sec) {
+            afterRenderQuestions(sec);
+        },
+
+        afterRenderDetailList(res, filterMode) {
+            afterRenderDetailList(res, filterMode);
         }
     };
 
